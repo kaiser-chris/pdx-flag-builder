@@ -7,6 +7,7 @@ import (
 
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/gui"
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/pdx"
+	"github.com/kaiser-chris/pdx-flag-builder-go/internal/render"
 )
 
 // Labels of a placement's header, which the interface tests click by name.
@@ -105,6 +106,17 @@ func (a *App) placementEditor(instances *[]pdx.Instance) {
 			a.changed()
 		}
 		a.focusPlacement(index)
+
+		// Only Crusader Kings 3's files order placements by depth, so the
+		// field is offered there, and wherever a file already gives one.
+		if a.painter.Shape() == render.ShieldShape || instance.Depth != 0 {
+			if gui.DragFloat(labelDepth, &instance.Depth, dragDepth, 0, pdx.MaxDepth, "%.2f") {
+				a.changed()
+			}
+			gui.Tooltip("Placements are drawn from the deepest to the shallowest, " +
+				"whichever layer they belong to. Zero is the front.")
+			a.focusPlacement(index)
+		}
 
 		card.End(index == a.state.selectedPlacement)
 

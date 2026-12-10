@@ -14,8 +14,10 @@ import (
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/pdx"
 )
 
-// The flag canvas is a fixed size in both games, and the Odin version rendered
-// it at exactly this resolution.
+// The flag canvas of Victoria 3 and Europa Universalis 5, which the Odin
+// version rendered at exactly this resolution. It is also the largest of the
+// shapes, so the targets that live as long as the application are allocated at
+// it and a smaller shape is drawn into their top left corner.
 const (
 	FlagWidth  = pdx.CanvasWidth
 	FlagHeight = pdx.CanvasHeight
@@ -86,9 +88,21 @@ func (p *Preview) Target() rl.RenderTexture2D {
 	return p.target
 }
 
-// Size reports the resolution flags are composed at.
+// Size reports the resolution flags are composed at, which is the painter's
+// shape fitted into the target.
 func (p *Preview) Size() (width, height int32) {
-	return p.width, p.height
+	shape := p.painter.Shape()
+
+	return min(shape.Width, p.width), min(shape.Height, p.height)
+}
+
+// UV is the part of the target the flag was drawn in, as the corners of it an
+// image shows: top left and bottom right, flipped, since the target is filled
+// from the bottom up.
+func (p *Preview) UV() (u0, v0, u1, v1 float32) {
+	width, height := p.Size()
+
+	return 0, 1, float32(width) / float32(p.width), 1 - float32(height)/float32(p.height)
 }
 
 // Draw composes a coat of arms into the render target. Passing nil draws the
@@ -100,15 +114,21 @@ func (p *Preview) Draw(flag *pdx.Flag) {
 
 	rl.ClearBackground(rl.Blank)
 
-	p.drawCheckerboard()
+	width, height := p.Size()
+
+	p.drawCheckerboard(width, height)
 
 	if flag == nil {
-		p.drawPlaceholder("No flag open")
+		p.drawPlaceholder("No flag open", width, height)
 	} else {
-		p.painter.Draw(*flag, rl.Rectangle{Width: float32(p.width), Height: float32(p.height)})
+		// An emblem placed partly off the flag stays off it, rather than
+		// spilling into the part of the target a narrower shape leaves over.
+		rl.BeginScissorMode(0, 0, width, height)
+		p.painter.Draw(*flag, rl.Rectangle{Width: float32(width), Height: float32(height)})
+		rl.EndScissorMode()
 	}
 
-	rl.DrawRectangleLines(0, 0, p.width, p.height, borderColor)
+	rl.DrawRectangleLines(0, 0, width, height, borderColor)
 }
 
 // drawCheckerboard fills the target with the pattern that marks transparency,
@@ -118,25 +138,38 @@ func (p *Preview) Draw(flag *pdx.Flag) {
 // That is not only faster: filling the target with well over a thousand
 // rectangles leaves so much queued in raylib's batch that the shader draws
 // which follow come out clipped to a fraction of their size.
-func (p *Preview) drawCheckerboard() {
-	source := rl.Rectangle{Width: float32(p.width), Height: float32(p.height)}
+func (p *Preview) drawCheckerboard(width, height int32) {
+	source := rl.Rectangle{Width: float32(width), Height: float32(height)}
 	destination := source
 
 	rl.DrawTexturePro(p.checker, source, destination, rl.Vector2{}, 0, rl.White)
 }
 
-func (p *Preview) drawPlaceholder(label string) {
+func (p *Preview) drawPlaceholder(label string, width, height int32) {
 	const fontSize = 20
 
-	width := rl.MeasureText(label, fontSize)
-	rl.DrawText(label, (p.width-width)/2, (p.height-fontSize)/2, fontSize, labelColor)
+	measured := rl.MeasureText(label, fontSize)
+	rl.DrawText(label, (width-measured)/2, (height-fontSize)/2, fontSize, labelColor)
 }
 
 // Image reads the most recently drawn frame back from the GPU, the right way up.
 // It needs the OpenGL context, so it has to be called from the goroutine that
 // owns the window.
 func (p *Preview) Image() *image.RGBA {
-	return readBack(p.target.Texture, false)
+	width, height := p.Size()
+
+	whole := readBack(p.target.Texture, false)
+
+	if int(width) == whole.Bounds().Dx() && int(height) == whole.Bounds().Dy() {
+		return whole
+	}
+
+	cropped, ok := whole.SubImage(image.Rect(0, 0, int(width), int(height))).(*image.RGBA)
+	if !ok {
+		return whole
+	}
+
+	return cropped
 }
 
 // Unload releases the render target. It requires a live OpenGL context, so it

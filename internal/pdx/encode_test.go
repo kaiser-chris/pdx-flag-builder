@@ -115,7 +115,7 @@ TST = {
 		texture = "ce_a.dds"
 		color1 = color2
 		mask = { 1 }
-		instance = { scale = { @third @third } position = { @third 0.5 } rotation = 90 }
+		instance = { scale = { @third @third } position = { @third 0.5 } rotation = 90 depth = 2.01 }
 		instance = { scale = { 0.07 } }
 	}
 	textured_emblem = { texture = "te_b.dds" mask = { 3 } instance = { position = { 0.1 0.2 } } }
@@ -145,7 +145,7 @@ TST = {
 	}
 
 	emblem := reread.Layers[0].(*ColoredEmblem)
-	if emblem.Mask != 1 || len(emblem.Instances) != 2 || emblem.Instances[0].Rotation != 90 {
+	if emblem.Mask != 1 || len(emblem.Instances) != 2 || emblem.Instances[0].Rotation != 90 || emblem.Instances[0].Depth != 2.01 {
 		t.Errorf("colored emblem reread as %#v", emblem)
 	}
 

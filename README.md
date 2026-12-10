@@ -1,6 +1,7 @@
 # PDX Flag Builder
 
-A tool for building flags for Victoria 3 and Europa Universalis 5. It reads the
+A tool for building flags for Victoria 3, Europa Universalis 5 and Crusader
+Kings 3. It reads the
 coats of arms, patterns and emblems of the game and of your mods, draws a flag
 exactly as its script describes it, and lets you edit it and save it back to the
 game's script files.
@@ -155,6 +156,29 @@ All of that is read from the games' own files, so a set of folders with only
 mods in it shows the flags on their own, and the window says which files it
 did not find and where they belong.
 
+Crusader Kings 3 draws a coat of arms square rather than as a flag, so a set
+of folders of that game shows every coat of arms square: in the editor, the
+lists and the exported image. Its folders are told apart by the folders only it
+has, such as `common/landed_titles`, or for a mod by its `descriptor.mod`.
+**Preview → Crusader Kings 3** shows it the way the game frames a realm's or a
+title's coat of arms, at every size from 115 down to 28. Choose the **Shield**:
+the shape of a government, read from the folders' `common/governments` with
+where each one places the coat of arms in it, or the shield of a title. Choose
+the **Tier**, from barony to hegemony, for the crown and the bar on the shield,
+and what sits **On Top**: the crown, or the badge of a merchant, landless
+adventurer, mercenary, holy order, ecclesiastic or cardinal. Nothing is guessed
+from the coat of arms: the choice is yours, to see it in any of them. Like the
+game, a shield shows the part of the coat of arms the government asks for, so
+the edges of a narrow shield, and the top of a title's, are cut away. The
+previews of the other two games are offered only for their own flags, and the
+other way round.
+
+Crusader Kings 3 also orders placements by **Depth**: they are drawn from the
+deepest to the shallowest, whichever layer they belong to, so a placement can
+sit behind a layer listed below it. The editor draws them that way, keeps the
+depth when it saves, and offers the field for every placement of a Crusader
+Kings 3 coat of arms.
+
 ### Saving and exporting
 
 | Menu entry                                   | Effect |
@@ -162,7 +186,7 @@ did not find and where they belong.
 | **File → Save** (`Ctrl+S`)                   | Writes the flag back into the file it came from. Only its own definition changes; the rest of the file stays as it is. |
 | **File → Save To File...** (`Ctrl+Shift+S`)  | Puts the flag into a file of your choosing, replacing a flag of the same name in it or adding it at the end. |
 | **File → Copy Script**                       | Copies the flag's script to the clipboard. |
-| **File → Export Image...**                   | Saves the flag as a 768 × 512 PNG image. |
+| **File → Export Image...**                   | Saves the flag as a 768 × 512 PNG image, or 512 × 512 for Crusader Kings 3. |
 
 Values a file wrote with `@variables` or `@[expressions]` are saved as the
 numbers they came to.

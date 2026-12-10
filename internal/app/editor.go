@@ -13,6 +13,9 @@ import (
 const (
 	dragFraction = 0.002
 	dragDegrees  = 0.5
+	dragDepth    = 0.05
+
+	labelDepth = "Depth"
 )
 
 // selectedLayerBody edits whatever is selected in the layer list.

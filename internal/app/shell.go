@@ -124,7 +124,7 @@ func (a *App) menuBar() {
 	}
 
 	if gui.BeginMenu(menuPreview) {
-		for _, preview := range a.previews {
+		for _, preview := range a.shownPreviews() {
 			gui.MenuToggle(preview.game.Name, "", &preview.show)
 		}
 

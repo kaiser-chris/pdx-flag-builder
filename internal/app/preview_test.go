@@ -10,6 +10,7 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 
+	"github.com/kaiser-chris/pdx-flag-builder-go/internal/config"
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/gui"
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/render"
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/uitest"
@@ -357,7 +358,7 @@ func TestEuropaUniversalis5CutsItsRoundFlagToItsMask(t *testing.T) {
 func TestEachGameShowsItsOwnCloth(t *testing.T) {
 	application, driver := startApp(t)
 
-	for _, game := range render.Games {
+	for _, game := range bannerGames() {
 		preview := openPreview(t, application, driver, game, "TST_split")
 
 		driver.WaitFor("the cloth of "+game.Name, preview.fancy[0].Ready)
@@ -435,7 +436,7 @@ func TestVictoriaShowsTheClothAtTwoSizes(t *testing.T) {
 func TestPreviewWindowShowsEverythingItHolds(t *testing.T) {
 	application, driver := startApp(t)
 
-	for _, game := range render.Games {
+	for _, game := range bannerGames() {
 		preview := openPreview(t, application, driver, game, "TST_split")
 
 		window, found := gui.FindWindow(preview.title)
@@ -474,5 +475,108 @@ func TestPreviewWindowShowsEverythingItHolds(t *testing.T) {
 
 		preview.show = false
 		driver.Frames(2)
+	}
+}
+
+// bannerGames are the games whose previews the fixture, a folder of Victoria
+// 3, offers: those that draw a flag in the shape it draws one.
+func bannerGames() []*render.Game {
+	var games []*render.Game
+
+	for _, game := range render.Games {
+		if game.Shape == render.BannerShape {
+			games = append(games, game)
+		}
+	}
+
+	return games
+}
+
+// asCrusaderKings makes the fixture a folder of Crusader Kings 3, by giving it
+// a folder only that game has.
+func asCrusaderKings(t *testing.T) func(settings *config.Settings) {
+	return func(settings *config.Settings) {
+		writeFile(t, filepath.Join(settings.Databases[0].Path, "common", "landed_titles", "00_titles.txt"), "")
+	}
+}
+
+// A folder of Crusader Kings 3 draws its coats of arms square, and offers its
+// own preview and not those of the games that draw a flag.
+func TestCrusaderKingsDrawsSquareCoatsOfArms(t *testing.T) {
+	application, driver := startApp(t, asCrusaderKings(t))
+
+	openFixture(t, application, driver, "TST_split")
+	waitForArtwork(t, application, driver, 1)
+
+	picture := application.preview.Image()
+	if got := picture.Bounds(); got.Dx() != int(render.ShieldShape.Width) || got.Dy() != int(render.ShieldShape.Height) {
+		t.Fatalf("the preview is %v, want %dx%d", got, render.ShieldShape.Width, render.ShieldShape.Height)
+	}
+
+	// The pattern is split top and bottom, so the whole square is the flag:
+	// blue above, white below, right up to its right edge.
+	right := int(render.ShieldShape.Width) - 4
+	if got := pixel(application, right, 50); !near(got, fixtureBlue) {
+		t.Errorf("top right = %v, want the first colour", got)
+	}
+
+	if got := pixel(application, right, int(render.ShieldShape.Height)-50); !near(got, fixtureWhite) {
+		t.Errorf("bottom right = %v, want the second colour", got)
+	}
+
+	shown := application.shownPreviews()
+	if len(shown) != 1 || shown[0].game != &render.CrusaderKings3 {
+		t.Fatalf("the Preview menu offers %d games, want Crusader Kings 3 alone", len(shown))
+	}
+
+	preview := openPreview(t, application, driver, &render.CrusaderKings3, "TST_split")
+
+	// The pictures of the shields load in the background, the crown last of
+	// all at times.
+	driver.WaitFor("the shields' pictures", func() bool {
+		for index, size := range render.ShieldSizes {
+			if _, height := preview.shields.Used(index); height != size.TopHeight+size.Spacing+size.Box {
+				return false
+			}
+		}
+
+		return true
+	})
+
+	// A realm's shield fills its box, so the middle of the box is the middle
+	// of the coat of arms: blue above, white below, which the fixture's mask
+	// lets through and its frame does not cover.
+	for index, size := range render.ShieldSizes {
+		width, height := preview.shields.Used(index)
+		box := size.Box
+
+		if width != max(size.Box, size.TopWidth) || height != size.TopHeight+size.Spacing+box {
+			t.Errorf("%s takes %dx%d, want the crown, its spacing and the shield", size.Name, width, height)
+		}
+
+		picture := preview.shields.Image(index)
+		left := (width - box) / 2
+		top := height - box
+
+		if got := picture.RGBAAt(int(left+box/2), int(top+box/4)); !near(got, fixtureBlue) {
+			t.Errorf("%s: the top of the shield = %v, want the first colour", size.Name, got)
+		}
+
+		if got := picture.RGBAAt(int(left+box/2), int(top+box*3/4)); !near(got, fixtureWhite) {
+			t.Errorf("%s: the bottom of the shield = %v, want the second colour", size.Name, got)
+		}
+	}
+
+	// A title's shield leaves out the largest size, which the game has none
+	// at, and puts its coat of arms inside the frame.
+	preview.government = ""
+	driver.Frames(2)
+
+	if width, _ := preview.shields.Used(0); width != 0 {
+		t.Errorf("a title is drawn at %s, want it left out", render.ShieldSizes[0].Name)
+	}
+
+	if !driver.Exists(preview.title, render.ShieldSizes[1].Name) || driver.Exists(preview.title, render.ShieldSizes[0].Name) {
+		t.Error("the window lists the sizes a title is not drawn at, or not those it is")
 	}
 }

@@ -25,6 +25,7 @@ const (
 	keyScale          = "scale"
 	keyRotation       = "rotation"
 	keyOffset         = "offset"
+	keyDepth          = "depth"
 
 	tagRGB    = "rgb"
 	tagHSV360 = "hsv360"
@@ -228,9 +229,9 @@ func (w *writer) subFlag(sub *SubFlag, comment string) {
 }
 
 // instances writes an emblem's placements, one block each with an attribute
-// per line. A rotation of zero is left out, as the games' files do; position
-// and scale are always written, so that a reader of the file does not have to
-// know the defaults.
+// per line. A rotation or a depth of zero is left out, as the games' files do;
+// position and scale are always written, so that a reader of the file does
+// not have to know the defaults.
 func (w *writer) instances(instances []Instance) {
 	for _, instance := range instances {
 		w.line(2, keyInstance+" = {")
@@ -239,6 +240,10 @@ func (w *writer) instances(instances []Instance) {
 
 		if instance.Rotation != 0 {
 			w.line(3, keyRotation+" = "+number(instance.Rotation))
+		}
+
+		if instance.Depth != 0 {
+			w.line(3, keyDepth+" = "+number(instance.Depth))
 		}
 
 		w.line(2, "}")

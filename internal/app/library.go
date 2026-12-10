@@ -29,6 +29,10 @@ type library struct {
 	textures []database.Texture
 	palette  pdx.Palette
 
+	// governments are those of Crusader Kings 3, whose shields the preview
+	// offers to draw a coat of arms in.
+	governments []database.Government
+
 	// paletteNames are the named colours in alphabetical order, for the colour
 	// picker.
 	paletteNames []string
@@ -95,6 +99,7 @@ func (l *library) poll(folders []config.Database) bool {
 		l.flags = result.set.Flags()
 		l.textures = result.set.Textures()
 		l.palette = result.set.Palette()
+		l.governments = result.set.Governments()
 		l.paletteNames = slices.Sorted(maps.Keys(l.palette))
 		l.loading = false
 		l.result = nil

@@ -39,6 +39,7 @@ const (
 	GameUnknown Game = iota
 	GameVictoria3
 	GameEuropaUniversalis5
+	GameCrusaderKings3
 )
 
 func (g Game) String() string {
@@ -47,6 +48,8 @@ func (g Game) String() string {
 		return "Victoria 3"
 	case GameEuropaUniversalis5:
 		return "Europa Universalis 5"
+	case GameCrusaderKings3:
+		return "Crusader Kings 3"
 	}
 
 	return "Unknown"
@@ -61,6 +64,16 @@ const (
 // europaRoots are the three folders Europa Universalis 5 splits its data over.
 var europaRoots = []string{"main_menu", "loading_screen", "in_game"}
 
+// crusaderFolders are folders only Crusader Kings 3 has: what its map is
+// divided into, and the families that hold it. A mod of the game that has
+// neither is still told by crusaderDescriptor.
+var crusaderFolders = []string{"common/landed_titles", "common/dynasties", "common/dynasty_houses"}
+
+// crusaderDescriptor is the file a mod of Crusader Kings 3 describes itself
+// in. Victoria 3 and Europa Universalis 5 describe theirs in
+// .metadata/metadata.json instead.
+const crusaderDescriptor = "descriptor.mod"
+
 // gameArtFolders are where the games keep the artwork their own interface
 // draws a flag with, rather than the artwork a coat of arms is made of: the
 // shading over a flag and the borders of the ranks, and the cloth a flag is
@@ -70,6 +83,7 @@ var gameArtFolders = []folders.Folder{
 	{Path: "gfx/interface/coat_of_arms", Extension: ".dds"},
 	{Path: "gfx/interface/component_decoration/flag_frames", Extension: ".dds"},
 	{Path: "gfx/interface/component_masks", Extension: ".dds"},
+	{Path: "gfx/interface/icons/realm_frames", Extension: ".dds"},
 	{Path: "gfx/models/ui/flags", Extension: ".dds"},
 	{Path: "gfx/models/ui/flags", Extension: ".mesh"},
 }
@@ -151,15 +165,53 @@ type Database struct {
 	// of, which are what the texture database lists.
 	GameArt map[string]string
 
+	// Governments are the governments the folder defines, which only
+	// Crusader Kings 3 draws its coats of arms by.
+	Governments []Government
+
 	Problems []Problem
 }
 
 // Detect works out which game a folder belongs to from the way it is laid out.
+//
+// It looks where the parser library looks for the files: the folder itself,
+// the game folder inside it, which is what an install folder such as
+// Crusader Kings III holds its files in, and the folder above one of the
+// folders that mark a root, such as a common folder picked by mistake.
 func Detect(path string) Game {
+	candidates := []string{path, filepath.Join(path, "game")}
+
+	for _, marker := range folders.RootMarkers {
+		if strings.EqualFold(filepath.Base(path), marker) {
+			candidates = append(candidates, filepath.Dir(path))
+		}
+	}
+
+	for _, candidate := range candidates {
+		if game := detectAt(candidate); game != GameUnknown {
+			return game
+		}
+	}
+
+	return GameUnknown
+}
+
+// detectAt tells the game of a folder that holds the game files itself.
+func detectAt(path string) Game {
 	for _, root := range europaRoots {
 		if isDirectory(filepath.Join(path, root)) {
 			return GameEuropaUniversalis5
 		}
+	}
+
+	for _, folder := range crusaderFolders {
+		if isDirectory(filepath.Join(path, filepath.FromSlash(folder))) {
+			return GameCrusaderKings3
+		}
+	}
+
+	if isFile(filepath.Join(path, crusaderDescriptor)) {
+		return GameCrusaderKings3
 	}
 
 	if isDirectory(filepath.Join(path, folderCommon)) || isDirectory(filepath.Join(path, folderGfx)) {
@@ -234,6 +286,7 @@ func load(configured []Folder, index int) (*Database, error) {
 	database.readFlags(heraldry)
 	database.readTextures(heraldry)
 	database.readGameArt(set)
+	database.readGovernments(set)
 	database.readProblems(set.Diagnostics, heraldry.Diagnostics)
 
 	sort.Slice(database.Flags, func(first, second int) bool {
@@ -418,4 +471,10 @@ func isDirectory(path string) bool {
 	info, err := os.Stat(path)
 
 	return err == nil && info.IsDir()
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && info.Mode().IsRegular()
 }

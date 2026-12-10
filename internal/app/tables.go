@@ -85,7 +85,16 @@ func plainCell(text string, height float32) {
 
 // flagThumbnail shows a rendered coat of arms.
 func (a *App) flagThumbnail(flag *pdx.Flag) {
-	a.showThumbnail(a.thumbnails.Flag(flagThumbnailKey(flag), flag))
+	thumbnail, ready := a.thumbnails.Flag(flagThumbnailKey(flag), flag)
+
+	// A coat of arms narrower than a flag is shown at its own proportions,
+	// in the middle of the room a flag takes.
+	width, height := a.painter.Shape().Fit(thumbnailWidth, thumbnailHeight)
+	if width < thumbnailWidth {
+		imgui.SetCursorPosX(imgui.CursorPosX() + gui.Scaled((thumbnailWidth-width)/2))
+	}
+
+	a.showThumbnailAt(thumbnail, ready, gui.ScaledVec2(width, height))
 }
 
 // flagThumbnailKey tells apart coats of arms of the same name from different
@@ -102,8 +111,11 @@ func (a *App) textureThumbnail(path string) {
 // showThumbnail draws a thumbnail, or leaves its space empty while it is still
 // being drawn.
 func (a *App) showThumbnail(thumbnail render.Thumbnail, ready bool) {
-	size := gui.ScaledVec2(thumbnailWidth, thumbnailHeight)
+	a.showThumbnailAt(thumbnail, ready, gui.ScaledVec2(thumbnailWidth, thumbnailHeight))
+}
 
+// showThumbnailAt is showThumbnail at a size of its own.
+func (a *App) showThumbnailAt(thumbnail render.Thumbnail, ready bool, size imgui.Vec2) {
 	if !ready {
 		imgui.Dummy(size)
 

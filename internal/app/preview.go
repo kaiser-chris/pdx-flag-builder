@@ -6,6 +6,7 @@ import (
 	"github.com/AllenDang/cimgui-go/imgui"
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	"github.com/kaiser-chris/pdx-flag-builder-go/internal/database"
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/gui"
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/render"
 )
@@ -35,6 +36,17 @@ type preview struct {
 	// rank is the rank whose border the icons are drawn in, counted from one
 	// the way the games' files number them.
 	rank int
+
+	// shields draws a game that cuts its coats of arms to shields of the
+	// user's choice, and is nil for the others.
+	shields *render.Shields
+
+	// government is the key of the government whose realm's shield the
+	// shields are drawn in, or empty for a title's. tier and top are the
+	// rest of the choice.
+	government string
+	tier       render.Tier
+	top        render.Top
 }
 
 // newPreviews prepares one preview per game. It requires an active OpenGL
@@ -54,27 +66,75 @@ func newPreviews(painter *render.Painter, textures *render.Textures, resolve fun
 			cloths = append(cloths, fancy)
 		}
 
+		var shields *render.Shields
+
+		if game.Shields {
+			drawn, err := render.NewShields(painter, textures, resolve)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", game.Name, err)
+			}
+
+			shields = drawn
+		}
+
 		previews = append(previews, &preview{
-			game:  game,
-			title: game.Name + " Preview",
-			icons: render.NewIcons(game, painter, textures),
-			fancy: cloths,
-			rank:  1,
+			game:       game,
+			title:      game.Name + " Preview",
+			icons:      render.NewIcons(game, painter, textures),
+			fancy:      cloths,
+			rank:       1,
+			shields:    shields,
+			government: defaultGovernment,
+			tier:       render.TierKingdom,
+			top:        render.TopCrown,
 		})
 	}
 
 	return previews, nil
 }
 
+// gameShape is the shape the coats of arms of a game are drawn in. A set of
+// folders that says nothing of its game is drawn as a flag, which is what the
+// editor has always drawn.
+func gameShape(game database.Game) render.Shape {
+	if game == database.GameCrusaderKings3 {
+		return render.ShieldShape
+	}
+
+	return render.BannerShape
+}
+
+// shownPreviews are the previews of the games that draw coats of arms in the
+// shape the configured folders are drawn in: a square coat of arms of
+// Crusader Kings 3 says nothing of how it would look on a flag of Victoria 3,
+// nor the other way round.
+func (a *App) shownPreviews() []*preview {
+	shape := a.painter.Shape()
+
+	var shown []*preview
+
+	for _, preview := range a.previews {
+		if preview.game.Shape == shape {
+			shown = append(shown, preview)
+		}
+	}
+
+	return shown
+}
+
 // drawPreviews composes what the open previews show. It has to run while
 // raylib drawing is active and before the interface samples the targets.
 func (a *App) drawPreviews(seconds float32) {
-	for _, preview := range a.previews {
+	for _, preview := range a.shownPreviews() {
 		if !preview.show {
 			continue
 		}
 
 		preview.icons.Draw(a.state.flag, preview.rank)
+
+		if preview.shields != nil {
+			preview.shields.Draw(a.state.flag, a.shieldChoice(preview))
+		}
 
 		for _, fancy := range preview.fancy {
 			fancy.Draw(a.state.flag, seconds)
@@ -97,6 +157,10 @@ func (a *App) unloadPreviews() {
 	for _, preview := range a.previews {
 		preview.icons.Unload()
 
+		if preview.shields != nil {
+			preview.shields.Unload()
+		}
+
 		for _, fancy := range preview.fancy {
 			fancy.Unload()
 		}
@@ -105,7 +169,7 @@ func (a *App) unloadPreviews() {
 
 // previewWindows draws the previews that are open.
 func (a *App) previewWindows() {
-	for _, preview := range a.previews {
+	for _, preview := range a.shownPreviews() {
 		a.previewWindow(preview)
 	}
 }
@@ -144,6 +208,7 @@ func (a *App) previewBody(preview *preview) {
 
 	a.missingGameFiles(preview)
 	a.rankField(preview)
+	a.shieldFields(preview)
 
 	imgui.Spacing()
 
@@ -161,6 +226,12 @@ func (a *App) previewBody(preview *preview) {
 
 	for _, size := range preview.game.Sizes {
 		widest = max(widest, float32(size.Width)*scale)
+	}
+
+	if preview.shields != nil {
+		for _, size := range render.ShieldSizes {
+			widest = max(widest, float32(max(size.Box, size.TitleBox, size.TopWidth))*scale)
+		}
 	}
 
 	if !imgui.BeginTableV("sizes", 2, imgui.TableFlagsSizingFixedFit, imgui.Vec2{}, 0) {
@@ -181,6 +252,10 @@ func (a *App) previewBody(preview *preview) {
 	for index, size := range preview.game.Sizes {
 		a.previewRow(size.Name, size.FlagWidth, size.FlagHeight,
 			float32(size.Width)*scale, float32(size.Height)*scale, widest, preview.icons.Target(index))
+	}
+
+	if preview.shields != nil {
+		a.shieldRows(preview, scale, widest)
 	}
 }
 

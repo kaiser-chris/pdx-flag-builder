@@ -64,6 +64,29 @@ func TestDetect(t *testing.T) {
 		t.Errorf("Detect(europa) = %v, want Europa Universalis 5", got)
 	}
 
+	crusader := t.TempDir()
+	write(t, filepath.Join(crusader, "common", "landed_titles", "00_landed_titles.txt"), "")
+	if got := Detect(crusader); got != GameCrusaderKings3 {
+		t.Errorf("Detect(crusader) = %v, want Crusader Kings 3", got)
+	}
+
+	// The install folder, which holds the game in a folder called game.
+	install := t.TempDir()
+	write(t, filepath.Join(install, "game", "common", "landed_titles", "00_landed_titles.txt"), "")
+	write(t, filepath.Join(install, "game", "common", "coat_of_arms", "coat_of_arms", "01.txt"), "")
+	if got := Detect(install); got != GameCrusaderKings3 {
+		t.Errorf("Detect(crusader install) = %v, want Crusader Kings 3", got)
+	}
+
+	// A mod of Crusader Kings 3 has none of the game's folders, only its
+	// descriptor.
+	crusaderMod := t.TempDir()
+	write(t, filepath.Join(crusaderMod, "descriptor.mod"), "name = \"mod\"")
+	write(t, filepath.Join(crusaderMod, "common", "coat_of_arms", "coat_of_arms", "01.txt"), "")
+	if got := Detect(crusaderMod); got != GameCrusaderKings3 {
+		t.Errorf("Detect(crusader mod) = %v, want Crusader Kings 3", got)
+	}
+
 	if got := Detect(t.TempDir()); got != GameUnknown {
 		t.Errorf("Detect(empty) = %v, want Unknown", got)
 	}
@@ -294,5 +317,68 @@ func TestLoadReadsTheLayoutComments(t *testing.T) {
 
 	if !found {
 		t.Errorf("the broken comment was not reported: %v", database.Problems)
+	}
+}
+
+// TestSetGame takes a mod that gives no sign of its game, and so reads as
+// Victoria 3, for whatever game it is listed with.
+func TestSetGame(t *testing.T) {
+	tests := []struct {
+		name  string
+		games []Game
+		want  Game
+	}{
+		{"empty", nil, GameUnknown},
+		{"victoria", []Game{GameVictoria3, GameUnknown}, GameVictoria3},
+		{"crusader with a plain mod", []Game{GameCrusaderKings3, GameVictoria3}, GameCrusaderKings3},
+		{"plain mod listed first", []Game{GameVictoria3, GameCrusaderKings3}, GameCrusaderKings3},
+		{"europa", []Game{GameEuropaUniversalis5}, GameEuropaUniversalis5},
+	}
+
+	for _, test := range tests {
+		var set Set
+		for _, game := range test.games {
+			set = append(set, &Database{Game: game})
+		}
+
+		if got := set.Game(); got != test.want {
+			t.Errorf("%s: Game() = %v, want %v", test.name, got, test.want)
+		}
+	}
+}
+
+// TestGovernments reads how each government draws its realm's coat of arms,
+// with the defaults for what a government leaves out, and lets a mod replace
+// one of the game's.
+func TestGovernments(t *testing.T) {
+	game := victoriaFolder(t)
+	write(t, filepath.Join(game, "common", "governments", "00_governments.txt"), `
+		feudal_government = { realm_mask_offset = { 0.0 0.01 } realm_mask_scale = { 1 1 } }
+		nomad_government = { realm_mask_offset = { 0 0.12 } realm_mask_scale = { 0.8 0.8 } }
+		plain_government = { }
+	`)
+
+	mod := t.TempDir()
+	write(t, filepath.Join(mod, "common", "governments", "01_mod.txt"), `
+		nomad_government = { realm_mask_scale = { 0.5 0.5 } }
+	`)
+
+	set, _ := LoadAll([]Folder{{Name: "game", Path: game}, {Name: "mod", Path: mod}})
+
+	governments := set.Governments()
+	if len(governments) != 3 {
+		t.Fatalf("governments = %+v, want three", governments)
+	}
+
+	if feudal := governments[0]; feudal.Key != "feudal_government" || feudal.MaskOffset != [2]float32{0, 0.01} {
+		t.Errorf("feudal = %+v", feudal)
+	}
+
+	if nomad := governments[1]; nomad.MaskScale != [2]float32{0.5, 0.5} || nomad.MaskOffset != [2]float32{} {
+		t.Errorf("nomad = %+v, want the mod's, which gives no offset", nomad)
+	}
+
+	if plain := governments[2]; plain.MaskScale != [2]float32{1, 1} {
+		t.Errorf("plain = %+v, want the default scale", plain)
 	}
 }

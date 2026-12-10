@@ -217,7 +217,8 @@ func (a *App) finishExport() {
 
 	a.state.export = nil
 
-	picture := render.Export(a.painter, export.flag, render.FlagWidth, render.FlagHeight)
+	shape := a.painter.Shape()
+	picture := render.Export(a.painter, export.flag, shape.Width, shape.Height)
 
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, picture); err != nil {

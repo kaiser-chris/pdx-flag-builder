@@ -58,6 +58,30 @@ func (s Set) GameArt(name string) (string, bool) {
 	return "", false
 }
 
+// Game is the game the folders are for.
+//
+// Europa Universalis 5 and Crusader Kings 3 are told by folders and files
+// only they have, while Victoria 3 is what a folder with a common or a gfx
+// folder and no such sign is taken for. So the first folder of one of the two
+// decides, and a mod that gives no sign of its game, and so reads as Victoria
+// 3, does not outweigh the game it is listed with. Unknown for a set none of
+// whose folders say.
+func (s Set) Game() Game {
+	game := GameUnknown
+
+	for _, database := range s {
+		switch database.Game {
+		case GameEuropaUniversalis5, GameCrusaderKings3:
+			return database.Game
+
+		case GameVictoria3:
+			game = GameVictoria3
+		}
+	}
+
+	return game
+}
+
 // Palette merges the named colours of every folder.
 func (s Set) Palette() pdx.Palette {
 	merged := pdx.Palette{}

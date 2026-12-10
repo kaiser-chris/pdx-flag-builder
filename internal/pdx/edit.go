@@ -15,6 +15,10 @@ const (
 	MaxScale    = 3
 	MaxRotation = 360
 	MaxMask     = 3
+
+	// MaxDepth is as deep as a placement can be put. Crusader Kings 3's own
+	// files go to about a dozen, one step for each placement.
+	MaxDepth = 100
 )
 
 // MoveItem moves the element at index by delta places, clamped to the ends of

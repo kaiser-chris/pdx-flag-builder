@@ -13,11 +13,18 @@ type Game struct {
 	// Name is the game, as a menu names it.
 	Name string
 
+	// Shape is what the game composes a coat of arms at.
+	Shape Shape
+
 	// Overlay is the picture the game multiplies over every flag it draws.
 	Overlay string
 
 	// Sizes are the flat sizes it draws a flag at, largest first.
 	Sizes []IconSize
+
+	// Shields says the game draws its coats of arms in shields of the user's
+	// choice, as Crusader Kings 3 does, at ShieldSizes.
+	Shields bool
 
 	// Cloths are the waving flags it hangs one on, largest first. A game may
 	// draw the same cloth at more than one size.
@@ -69,12 +76,13 @@ type Cloth struct {
 }
 
 // Games are the games a flag can be previewed in.
-var Games = []*Game{&Victoria3, &EuropaUniversalis5}
+var Games = []*Game{&Victoria3, &EuropaUniversalis5, &CrusaderKings3}
 
 // Victoria 3 frames a flag from outside: the border of the country's rank is
 // larger than the flag and centred on it, and holds one frame per rank.
 var Victoria3 = Game{
 	Name:    "Victoria 3",
+	Shape:   BannerShape,
 	Overlay: "flag_overlay.dds",
 
 	Sizes: []IconSize{
@@ -118,6 +126,7 @@ var Victoria3 = Game{
 // button that holds it.
 var EuropaUniversalis5 = Game{
 	Name:    "Europa Universalis 5",
+	Shape:   BannerShape,
 	Overlay: "flag_texture.dds",
 
 	Sizes: []IconSize{
@@ -135,6 +144,17 @@ var EuropaUniversalis5 = Game{
 	// One size, drawn from a picture four times as wide as it is shown at,
 	// which is the frame size its own widget asks for.
 	Cloths: []Cloth{{Name: "Fancy", Width: 90, Height: 64, RenderWidth: 360, RenderHeight: 256}},
+}
+
+// Crusader Kings 3 draws a coat of arms square and cuts it to a shield: a
+// realm's in the shape of its government, a title's in the shape every title
+// shares. Its shields are drawn by Shields, from the choices of the preview,
+// rather than at the fixed sizes of the other games. It has no flag on a
+// cloth in its interface, and no shading of its own over every coat of arms.
+var CrusaderKings3 = Game{
+	Name:    "Crusader Kings 3",
+	Shape:   ShieldShape,
+	Shields: true,
 }
 
 // The two frames Europa Universalis 5 draws around a flag. Which one a size
@@ -198,13 +218,35 @@ func (g *Game) Files() []GameFile {
 
 	add(g.Overlay)
 
-	for _, name := range []string{ClothMesh, ClothDiffuse, ClothNormal, ClothProperties} {
-		add(name)
+	// A game that hangs no flag on a cloth needs none of the cloth's files.
+	if len(g.Cloths) > 0 {
+		for _, name := range []string{ClothMesh, ClothDiffuse, ClothNormal, ClothProperties} {
+			add(name)
+		}
 	}
 
 	for _, size := range g.Sizes {
 		add(size.Border)
 		add(size.Mask)
+	}
+
+	// The shields need the default government's, which stands in for any
+	// government without its own, the title's, and the tiers'. What a
+	// government has of its own is looked for when it is chosen.
+	if g.Shields {
+		add(realmMask(realmDefault))
+		add(titleMask)
+
+		for _, size := range ShieldSizes {
+			add(realmFrame(realmDefault, size.Size))
+			add(realmShadow(realmDefault, size.Size))
+			add(tierBar(size.Size))
+			add(TopCrown.file(size.Size))
+
+			if size.TitleBox > 0 {
+				add(titleFrame(size.Size))
+			}
+		}
 	}
 
 	return files
@@ -229,6 +271,20 @@ func gameFolder(name string) string {
 
 	case strings.HasPrefix(name, "frame_"):
 		return europaFrameFolder
+
+	// Crusader Kings 3 keeps the frames of a title and the shield they cut
+	// it to with the rest of its coat of arms artwork.
+	case strings.HasPrefix(name, "title_"):
+		return europaFlagFolder
+
+	// The rest of the shields' tops are kept there too, and the realm
+	// shields by government apart from them.
+	case strings.HasPrefix(name, "crown_strip_"), strings.Contains(name, "topframe_"):
+		return europaFlagFolder
+
+	case strings.HasSuffix(name, "_frame.dds"), strings.HasSuffix(name, "_shadow.dds"),
+		strings.HasPrefix(name, realmDefault), strings.HasSuffix(name, "_government_mask.dds"):
+		return realmFrameFolder
 
 	case strings.HasSuffix(name, "_mask.dds"):
 		return europaMaskFolder

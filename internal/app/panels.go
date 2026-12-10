@@ -82,8 +82,12 @@ func (a *App) drawPreviewImage() {
 		Y: cursor.Y + (available.Y-size.Y)/2,
 	})
 
-	// OpenGL renders into a texture bottom up, so the image is flipped back.
-	a.window.Backend().DrawImageRenderTexture(a.preview.Target(), size, true, false)
+	// The flag is drawn into the top left of the target, as much of it as
+	// the game's shape takes, and OpenGL renders into a texture bottom up, so
+	// the part shown is flipped back.
+	u0, v0, u1, v1 := a.preview.UV()
+	imgui.ImageV(a.window.Backend().CreateTextureFromTexture2D(a.preview.Target().Texture), size,
+		imgui.Vec2{X: u0, Y: v0}, imgui.Vec2{X: u1, Y: v1})
 }
 
 // layersPanel lists the layers of the flag open in the editor.

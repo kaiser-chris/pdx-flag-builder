@@ -145,6 +145,12 @@ func (t *Thumbnails) SetPalette(palette pdx.Palette) {
 	t.painter.SetPalette(palette)
 }
 
+// SetShape sets the shape flags are drawn in, which is the game's. The
+// thumbnails already drawn keep theirs until Forget.
+func (t *Thumbnails) SetShape(shape Shape) {
+	t.painter.SetShape(shape)
+}
+
 // SetSubFlagLookup gives the painter a way to find the coats of arms that sub
 // flag layers refer to.
 func (t *Thumbnails) SetSubFlagLookup(lookup func(name string) (pdx.Flag, bool)) {
@@ -174,7 +180,7 @@ func (t *Thumbnails) get(key string, job thumbnailJob) (Thumbnail, bool) {
 	if cell, ok := t.cells[key]; ok {
 		cell.shown = t.frame
 
-		return t.thumbnail(cell.index), true
+		return t.thumbnail(cell.index, job.flag != nil), true
 	}
 
 	t.wanted[key] = job
@@ -280,7 +286,7 @@ func (t *Thumbnails) drawCell(index int, job thumbnailJob) {
 	rl.ClearBackground(rl.Blank)
 
 	if job.flag != nil {
-		drawTexture(t.canvas.Texture(), t.canvas.Source(), cell, rl.Vector2{}, 0, rl.White)
+		drawTexture(t.canvas.Texture(), t.canvas.Source(), t.flagRect(cell), rl.Vector2{}, 0, rl.White)
 
 		return
 	}
@@ -325,8 +331,26 @@ func (t *Thumbnails) cellRect(index int) rl.Rectangle {
 	}
 }
 
-func (t *Thumbnails) thumbnail(index int) Thumbnail {
+// flagRect is where in a cell a flag is drawn: the whole of it for a flag of
+// the cell's own shape, the middle of it for a narrower one.
+func (t *Thumbnails) flagRect(cell rl.Rectangle) rl.Rectangle {
+	width, height := t.painter.Shape().Fit(cell.Width, cell.Height)
+
+	return rl.Rectangle{
+		X:      cell.X + (cell.Width-width)/2,
+		Y:      cell.Y + (cell.Height-height)/2,
+		Width:  width,
+		Height: height,
+	}
+}
+
+// thumbnail is where a cell is in the atlas, or for a flag, the part of it the
+// flag was drawn in.
+func (t *Thumbnails) thumbnail(index int, flag bool) Thumbnail {
 	cell := t.cellRect(index)
+	if flag {
+		cell = t.flagRect(cell)
+	}
 
 	// The render target is stored bottom up, so the top of the cell is the
 	// larger V.

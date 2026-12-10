@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/kaiser-chris/pdx-asset-go/mesh/meshtest"
@@ -173,6 +174,21 @@ func writeGameArt(t *testing.T, root string) {
 // rank where the game has them, and one frame otherwise.
 func writeBorder(t *testing.T, path string, game *render.Game, name string) {
 	t.Helper()
+
+	// The shields of Crusader Kings 3: a mask solid all over, and the rest
+	// see through, so that what shows is the coat of arms. Each is painted at
+	// the largest size the game draws it at.
+	if game.Shields {
+		if strings.HasSuffix(name, "_mask.dds") {
+			writeDXT5(t, path, 128, 128, clothMark)
+
+			return
+		}
+
+		writeDXT5(t, path, 128, 128, color.RGBA{})
+
+		return
+	}
 
 	for _, size := range game.Sizes {
 		if size.Mask == name {

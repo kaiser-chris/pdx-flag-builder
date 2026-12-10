@@ -72,6 +72,7 @@ func instances(placements []victoria3.Instance) []Instance {
 			Position: point(placement.Position),
 			Scale:    point(placement.Scale),
 			Rotation: float32(placement.Rotation),
+			Depth:    float32(placement.Depth),
 		})
 	}
 

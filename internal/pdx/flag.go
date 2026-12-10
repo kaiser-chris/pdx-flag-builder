@@ -199,6 +199,13 @@ type Instance struct {
 
 	// Rotation is in degrees, clockwise.
 	Rotation float32
+
+	// Depth moves the placement behind others: the games draw every
+	// placement of a coat of arms from the deepest to the shallowest, and
+	// those of the same depth in the order they are written. Zero, which is
+	// what a file that gives none means, is the front. Crusader Kings 3's
+	// files rely on it; those of the other games leave it out.
+	Depth float32
 }
 
 // SubInstance is one placement of a sub flag. Sub flags are positioned by an

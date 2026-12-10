@@ -1,8 +1,10 @@
 package render
 
 import (
+	"cmp"
 	"image/color"
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -40,11 +42,24 @@ type Painter struct {
 
 	// subFlag finds the coat of arms a sub flag layer refers to.
 	subFlag func(name string) (pdx.Flag, bool)
+
+	// shape is what the game being edited composes a coat of arms at.
+	shape Shape
 }
 
 // NewPainter builds a painter around a compiled shader and a texture store.
 func NewPainter(shader Recolor, textures *Textures) *Painter {
-	return &Painter{shader: shader, textures: textures, palette: pdx.Palette{}}
+	return &Painter{shader: shader, textures: textures, palette: pdx.Palette{}, shape: BannerShape}
+}
+
+// SetShape sets the shape coats of arms are composed in, which is the game's.
+func (p *Painter) SetShape(shape Shape) {
+	p.shape = shape
+}
+
+// Shape is the shape coats of arms are composed in.
+func (p *Painter) Shape() Shape {
+	return p.shape
 }
 
 // SetPalette gives the painter the named colours to resolve against.
@@ -112,19 +127,98 @@ func (p *Painter) draw(flag pdx.Flag, destination rl.Rectangle, depth int) {
 
 	p.drawPattern(flag, destination)
 
-	// Layers are drawn in the order they were written, each over the last.
-	for _, layer := range pdx.Drawn(flag.Layers) {
-		switch typed := layer.(type) {
+	// Layers are drawn in the order they were written, each over the last,
+	// unless a depth says otherwise.
+	for _, placed := range drawOrder(pdx.Drawn(flag.Layers)) {
+		switch typed := placed.layer.(type) {
 		case *pdx.ColoredEmblem:
-			p.drawColoredEmblem(typed, flag, destination)
+			p.drawColoredEmblem(typed, placed.instances, flag, destination)
 
 		case *pdx.TexturedEmblem:
-			p.drawTexturedEmblem(typed, flag, destination)
+			p.drawTexturedEmblem(typed, placed.instances, flag, destination)
 
 		case *pdx.SubFlag:
 			p.drawSubFlag(typed, flag, destination, depth)
 		}
 	}
+}
+
+// placed is a layer with the placements of it to draw at one step.
+type placed struct {
+	layer     pdx.Layer
+	instances []pdx.Instance
+}
+
+// drawOrder is the order the placements of a coat of arms are drawn in.
+//
+// The games draw every placement from the deepest to the shallowest, whatever
+// layer it belongs to, and those of the same depth in the order they are
+// written. A coat of arms that gives no depth, which is every one of Victoria
+// 3 and Europa Universalis 5, is drawn layer by layer as written; one that
+// does is broken up into its placements, so that one placement of an emblem
+// can go behind another layer while the next one stays in front of it.
+func drawOrder(layers []pdx.Layer) []placed {
+	var order []placed
+
+	deep := false
+
+	for _, layer := range layers {
+		instances := layerInstances(layer)
+
+		for _, instance := range instances {
+			deep = deep || instance.Depth != 0
+		}
+
+		order = append(order, placed{layer: layer, instances: instances})
+	}
+
+	if !deep {
+		return order
+	}
+
+	var split []placed
+
+	for _, whole := range order {
+		if len(whole.instances) == 0 {
+			// A sub flag is placed by its own kind of placement, which has
+			// no depth, so it stays at the front.
+			split = append(split, whole)
+
+			continue
+		}
+
+		for index := range whole.instances {
+			split = append(split, placed{layer: whole.layer, instances: whole.instances[index : index+1]})
+		}
+	}
+
+	slices.SortStableFunc(split, func(first, second placed) int {
+		return cmp.Compare(placedDepth(second), placedDepth(first))
+	})
+
+	return split
+}
+
+// layerInstances are the placements of an emblem, with the default standing in
+// for one the file leaves out. Other layers have none of this kind.
+func layerInstances(layer pdx.Layer) []pdx.Instance {
+	switch typed := layer.(type) {
+	case *pdx.ColoredEmblem:
+		return pdx.Placements(typed.Instances)
+
+	case *pdx.TexturedEmblem:
+		return pdx.Placements(typed.Instances)
+	}
+
+	return nil
+}
+
+func placedDepth(step placed) float32 {
+	if len(step.instances) == 0 {
+		return 0
+	}
+
+	return step.instances[0].Depth
 }
 
 func (p *Painter) drawPattern(flag pdx.Flag, destination rl.Rectangle) {
@@ -140,7 +234,7 @@ func (p *Painter) drawPattern(flag pdx.Flag, destination rl.Rectangle) {
 	})
 }
 
-func (p *Painter) drawColoredEmblem(emblem *pdx.ColoredEmblem, flag pdx.Flag, destination rl.Rectangle) {
+func (p *Painter) drawColoredEmblem(emblem *pdx.ColoredEmblem, instances []pdx.Instance, flag pdx.Flag, destination rl.Rectangle) {
 	texture, ok := p.textures.Get(emblem.Texture)
 	if !ok {
 		return
@@ -152,7 +246,7 @@ func (p *Painter) drawColoredEmblem(emblem *pdx.ColoredEmblem, flag pdx.Flag, de
 
 	maskTexture, maskColor, masked := p.mask(emblem.Mask, flag)
 
-	for _, instance := range pdx.Placements(emblem.Instances) {
+	for _, instance := range instances {
 		target := instanceQuad(instance, destination)
 
 		options := DrawOptions{
@@ -169,7 +263,7 @@ func (p *Painter) drawColoredEmblem(emblem *pdx.ColoredEmblem, flag pdx.Flag, de
 	}
 }
 
-func (p *Painter) drawTexturedEmblem(emblem *pdx.TexturedEmblem, flag pdx.Flag, destination rl.Rectangle) {
+func (p *Painter) drawTexturedEmblem(emblem *pdx.TexturedEmblem, instances []pdx.Instance, flag pdx.Flag, destination rl.Rectangle) {
 	texture, ok := p.textures.Get(emblem.Texture)
 	if !ok {
 		return
@@ -177,7 +271,7 @@ func (p *Painter) drawTexturedEmblem(emblem *pdx.TexturedEmblem, flag pdx.Flag, 
 
 	maskTexture, maskColor, masked := p.mask(emblem.Mask, flag)
 
-	for _, instance := range pdx.Placements(emblem.Instances) {
+	for _, instance := range instances {
 		target := instanceQuad(instance, destination)
 
 		// A textured emblem is already in its final colours, so it is drawn

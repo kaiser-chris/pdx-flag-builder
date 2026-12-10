@@ -287,9 +287,11 @@ func (a *App) reportLoad() {
 	a.state.textureRows.invalidate()
 
 	a.painter.SetPalette(library.palette)
+	a.painter.SetShape(gameShape(library.set.Game()))
 	a.textures.Forget()
 	a.forgetPreviews()
 	a.thumbnails.SetPalette(library.palette)
+	a.thumbnails.SetShape(gameShape(library.set.Game()))
 	a.thumbnails.Forget()
 
 	if note := a.state.statusAfterLoad; note != "" {

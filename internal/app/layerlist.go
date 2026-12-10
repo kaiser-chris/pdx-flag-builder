@@ -651,9 +651,6 @@ func (a *App) layerShortcuts() {
 	}
 }
 
-// previewAspect is the width of a flag to its height.
-const previewAspect = 1.5
-
 // slotWidth is how wide the picture beside a layer's name is, in rows'
 // heights: a group's fold arrow and folder take two, and a layer's preview,
 // which has the proportions of a flag, is centred in the same width so that
@@ -749,7 +746,8 @@ func (a *App) previewSlot(flag pdx.Flag, shown bool, height float32) {
 	imgui.Dummy(imgui.Vec2{X: height * slotWidth, Y: height})
 
 	low, high := imgui.ItemRectMin(), imgui.ItemRectMax()
-	width := height * previewAspect
+	// The preview has the proportions of the game's coats of arms.
+	width := height * a.painter.Shape().Aspect()
 	low.X += (high.X - low.X - width) / 2
 	high.X = low.X + width
 

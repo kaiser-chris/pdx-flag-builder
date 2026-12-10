@@ -21,6 +21,7 @@ const (
 	ShaderRecolor      = "shaders/recolor.fs"
 	ShaderFlagVertex   = "shaders/flag3d.vs"
 	ShaderFlagFragment = "shaders/flag3d.fs"
+	ShaderShield       = "shaders/shield.fs"
 )
 
 // Read returns the contents of a bundled asset.
