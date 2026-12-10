@@ -9,10 +9,11 @@ import (
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	assetrender "github.com/kaiser-chris/pdx-asset-go/render"
+	"github.com/kaiser-chris/pdx-asset-go/texture"
+
 	"github.com/kaiser-chris/pdx-flag-builder-go/assets"
-	"github.com/kaiser-chris/pdx-flag-builder-go/internal/mesh"
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/pdx"
-	"github.com/kaiser-chris/pdx-flag-builder-go/internal/texture"
 )
 
 // The camera the game looks at the flag with, from the widget's own
@@ -96,7 +97,7 @@ type Fancy struct {
 
 	// The geometry stays referenced for as long as the mesh lives: raylib
 	// keeps the arrays it was handed rather than copying them.
-	geometry *mesh.Mesh
+	geometry *clothGeometry
 	pinned   runtime.Pinner
 
 	time int32
@@ -206,16 +207,19 @@ func (f *Fancy) loadMap(name string) (rl.Texture2D, bool) {
 		return rl.Texture2D{}, false
 	}
 
-	picture, err := texture.Load(path, data)
+	picture, err := texture.Decode(path, data)
 	if err != nil {
 		f.problem = fmt.Errorf("read %s: %w", path, err)
 
 		return rl.Texture2D{}, false
 	}
-	defer rl.UnloadImage(picture)
 
-	uploaded := rl.LoadTextureFromImage(picture)
-	rl.SetTextureFilter(uploaded, rl.FilterBilinear)
+	uploaded, err := assetrender.UploadTexture(picture)
+	if err != nil {
+		f.problem = fmt.Errorf("upload %s: %w", path, err)
+
+		return rl.Texture2D{}, false
+	}
 
 	f.maps = append(f.maps, uploaded)
 
@@ -264,7 +268,7 @@ func (f *Fancy) loadCloth() bool {
 		return false
 	}
 
-	cloth, err := mesh.Read(data)
+	cloth, err := readCloth(data)
 	if err != nil {
 		f.problem = fmt.Errorf("read the cloth %s: %w", path, err)
 
@@ -273,14 +277,14 @@ func (f *Fancy) loadCloth() bool {
 
 	f.geometry = cloth
 	f.model = &rl.Mesh{
-		VertexCount:   int32(cloth.Vertices()),
-		TriangleCount: int32(cloth.Triangles()),
-		Vertices:      &cloth.Positions[0],
-		Normals:       &cloth.Normals[0],
-		Tangents:      &cloth.Tangents[0],
-		Texcoords:     &cloth.UV0[0],
-		Texcoords2:    &cloth.UV1[0],
-		Indices:       &cloth.Indices[0],
+		VertexCount:   int32(len(cloth.positions) / 3),
+		TriangleCount: int32(len(cloth.indices) / 3),
+		Vertices:      &cloth.positions[0],
+		Normals:       &cloth.normals[0],
+		Tangents:      &cloth.tangents[0],
+		Texcoords:     &cloth.uv0[0],
+		Texcoords2:    &cloth.uv1[0],
+		Indices:       &cloth.indices[0],
 	}
 
 	// The arrays stay pinned for as long as the mesh lives: every draw hands
@@ -369,12 +373,36 @@ func (f *Fancy) Unload() {
 	f.unloadCloth()
 
 	if f.material != nil {
-		// The material's shader is this one, which is unloaded below.
-		f.material.Shader = rl.Shader{}
-		rl.UnloadMaterial(*f.material)
+		releaseMaterial(f.material)
 	}
 
 	rl.UnloadRenderTexture(f.target)
 	rl.UnloadRenderTexture(f.flag)
 	rl.UnloadShader(f.shader)
 }
+
+// releaseMaterial frees a material without the shader and textures it draws
+// with, which Fancy owns and unloads itself.
+//
+// raylib's UnloadMaterial unloads every texture in the material's maps and its
+// shader along with the material itself. Here that would unload the cloth's
+// maps and the coat of arms a second time, which deletes whatever texture the
+// GPU has given their number to since; the maps of a cloth that was forgotten
+// still hold numbers that were let go long ago. So the material is emptied
+// first: number zero is nothing, which OpenGL ignores.
+func releaseMaterial(material *rl.Material) {
+	material.Shader = rl.Shader{}
+
+	if material.Maps != nil {
+		maps := unsafe.Slice(material.Maps, materialMaps)
+		for index := range maps {
+			maps[index].Texture = rl.Texture2D{}
+		}
+	}
+
+	rl.UnloadMaterial(*material)
+}
+
+// materialMaps is how many maps raylib gives every material, MAX_MATERIAL_MAPS
+// in raylib's rmodels.c.
+const materialMaps = 12

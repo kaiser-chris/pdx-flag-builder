@@ -130,11 +130,15 @@ are compiled along with it, so a C and C++ compiler is needed as well as Go.
 The game's files are read by
 [pdx-parser-go](https://github.com/kaiser-chris/pdx-parser-go), which knows the
 script language of the Paradox games, how a game and its mods are combined, and
-how a coat of arms is written. To build against a checkout of it next to this
-one, rather than the released version, put a `go.work` beside this file:
+how a coat of arms is written. The pictures and the cloth the flag is waved on
+are read by [pdx-asset-go](https://github.com/kaiser-chris/pdx-asset-go), which
+reads the games' mesh files and their textures, DDS through
+[dds-go](https://github.com/kaiser-chris/dds-go). To build against checkouts of
+them next to this one, rather than the released versions, put a `go.work`
+beside this file:
 
 ```
-go work init . ../pdx-parser-go
+go work init . ../pdx-parser-go ../pdx-asset-go ../dds-go
 ```
 
 The first build compiles raylib and Dear ImGui and takes a few minutes. Later

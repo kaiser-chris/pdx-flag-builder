@@ -4,13 +4,15 @@ package render
 
 import (
 	"image"
+	"image/color"
 	"os"
 	"path/filepath"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
-	"github.com/kaiser-chris/pdx-flag-builder-go/internal/mesh/meshtest"
+	"github.com/kaiser-chris/pdx-asset-go/mesh/meshtest"
+
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/pdx"
 )
 
@@ -39,7 +41,7 @@ func newFancy(t *testing.T) *Fancy {
 
 	folder := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(folder, ClothMesh), meshtest.Quad(9, 6), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(folder, ClothMesh), clothFile(9, 6), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -185,4 +187,49 @@ func TestFancyDrawsNothingWithoutAFlag(t *testing.T) {
 	if covered := drawn(fancy.Image()); covered != 0 {
 		t.Errorf("%d pixels were drawn without a flag, want none", covered)
 	}
+}
+
+// Releasing the cloth's material leaves the textures in its maps alone. Fancy
+// unloads those itself, and a second unload would delete whatever texture the
+// GPU had given their number to in the meantime.
+func TestReleaseMaterialKeepsItsTextures(t *testing.T) {
+	withOpenGL(t)
+
+	red := rl.GenImageColor(4, 4, rl.Red)
+	defer rl.UnloadImage(red)
+
+	owned := rl.LoadTextureFromImage(red)
+	t.Cleanup(func() { rl.UnloadTexture(owned) })
+
+	material := rl.LoadMaterialDefault()
+	rl.SetMaterialTexture(&material, rl.MapDiffuse, owned)
+	rl.SetMaterialTexture(&material, rl.MapNormal, owned)
+
+	releaseMaterial(&material)
+
+	// A texture that was deleted gives up its number, and the next texture
+	// loaded is handed it.
+	next := rl.LoadTextureFromImage(red)
+	t.Cleanup(func() { rl.UnloadTexture(next) })
+
+	if next.ID == owned.ID {
+		t.Fatalf("a new texture was given number %d, which the material's map still held", owned.ID)
+	}
+
+	if picture := readBack(owned, false); picture.RGBAAt(0, 0) != color.RGBA(rl.Red) {
+		t.Errorf("the texture reads back as %v, want the %v it was loaded with", picture.RGBAAt(0, 0), rl.Red)
+	}
+}
+
+// clothFile is a mesh file standing in for the game's cloth: one square of the
+// given size, with the second set of texture coordinates the coat of arms is
+// drawn by running from corner to corner like the first.
+func clothFile(width, height float32) []byte {
+	quad := meshtest.Quad(width, height)
+
+	return meshtest.New().
+		Object(1, "object").
+		Object(2, "flagShape").
+		Mesh(quad, "ui_flag_01_diffuse.dds", func(w *meshtest.Writer) { w.Floats("u1", quad.UV0...) }).
+		Bytes()
 }

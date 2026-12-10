@@ -13,8 +13,9 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/kaiser-chris/pdx-asset-go/mesh/meshtest"
+
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/config"
-	"github.com/kaiser-chris/pdx-flag-builder-go/internal/mesh/meshtest"
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/render"
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/uitest"
 )
@@ -147,7 +148,7 @@ func writeGameArt(t *testing.T, root string) {
 
 			switch {
 			case file.Name == render.ClothMesh:
-				writeFile(t, path, string(meshtest.Quad(9, 6)))
+				writeFile(t, path, string(clothFile(9, 6)))
 
 			case file.Name == render.ClothDiffuse:
 				writeDXT5(t, path, 32, 32, clothMark)
@@ -401,4 +402,17 @@ func writeDXT5Blocks(t *testing.T, path string, width, height int, colorAt func(
 	}
 
 	writeFile(t, path, string(data))
+}
+
+// clothFile is a mesh file standing in for the game's cloth: one square of the
+// given size, with the second set of texture coordinates the coat of arms is
+// drawn by running from corner to corner like the first.
+func clothFile(width, height float32) []byte {
+	quad := meshtest.Quad(width, height)
+
+	return meshtest.New().
+		Object(1, "object").
+		Object(2, "flagShape").
+		Mesh(quad, "ui_flag_01_diffuse.dds", func(w *meshtest.Writer) { w.Floats("u1", quad.UV0...) }).
+		Bytes()
 }
