@@ -382,3 +382,38 @@ func TestGovernments(t *testing.T) {
 		t.Errorf("plain = %+v, want the default scale", plain)
 	}
 }
+
+// TestCrusaderKingsReadsItsOwnWay reads the coats of arms of Crusader Kings 3
+// the way that game does, the depth of a placement and the coats of arms
+// written as another one's key, and a mod on top of it that does not say
+// which game it is for the same way.
+func TestCrusaderKingsReadsItsOwnWay(t *testing.T) {
+	game := t.TempDir()
+	write(t, filepath.Join(game, "common", "landed_titles", "00_landed_titles.txt"), "")
+	write(t, filepath.Join(game, "common", "coat_of_arms", "coat_of_arms", "00_titles.txt"), `
+		c_agder = { pattern = "pattern_solid.dds" colored_emblem = { texture = "ce_solid.dds" instance = { depth = 2 } } }
+	`)
+
+	mod := t.TempDir()
+	write(t, filepath.Join(mod, "common", "coat_of_arms", "coat_of_arms", "01_mod.txt"), `
+		d_agder = c_agder
+	`)
+
+	set, problems := LoadAll([]Folder{{Name: "game", Path: game}, {Name: "mod", Path: mod}})
+	if len(problems) > 0 {
+		t.Fatalf("problems = %v, want none", problems)
+	}
+
+	alias, ok := set.Flag("d_agder")
+	if !ok {
+		t.Fatal("the mod's alias is not among the flags")
+	}
+
+	if alias.Pattern != "pattern_solid.dds" || len(alias.Layers) != 1 {
+		t.Fatalf("d_agder = %+v, want the drawing of c_agder", alias)
+	}
+
+	if depth := alias.Layers[0].(*pdx.ColoredEmblem).Instances[0].Depth; depth != 2 {
+		t.Errorf("depth = %v, want 2", depth)
+	}
+}

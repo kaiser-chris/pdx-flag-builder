@@ -3,10 +3,8 @@ package pdx
 import (
 	"strings"
 
-	"github.com/kaiser-chris/pdx-parser-go/folders"
 	"github.com/kaiser-chris/pdx-parser-go/report"
 	"github.com/kaiser-chris/pdx-parser-go/script"
-	"github.com/kaiser-chris/pdx-parser-go/victoria3"
 )
 
 // Clipping is what is copied from a flag: some layers, and the flag they came
@@ -150,13 +148,13 @@ func readClipping(text string) (Flag, bool) {
 		return Flag{}, false
 	}
 
-	arms, _ := victoria3.ReadCoatOfArms(document, folders.File{}, &report.Collector{})
+	arms, _ := readText(document, &report.Collector{})
 	if arms.Len() != 1 {
 		return Flag{}, false
 	}
 
 	for key, definition := range arms.All() {
-		flag := FromCoatOfArms(definition, Origin{Key: key})
+		flag := FromCoatOfArms(&definition.CoatOfArms, Origin{Key: key})
 
 		field := document.Fields[0]
 		flag.Layers, _ = ReadLayout(text[field.Start:field.End], flag.Layers)

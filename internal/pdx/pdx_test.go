@@ -3,22 +3,24 @@ package pdx
 import (
 	"testing"
 
-	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/folders"
+	"github.com/kaiser-chris/pdx-parser-go/victoria3"
+
+	"github.com/kaiser-chris/pdx-parser-go/coatofarms"
+	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/report"
 	"github.com/kaiser-chris/pdx-parser-go/script"
-	"github.com/kaiser-chris/pdx-parser-go/victoria3"
 )
 
 // readFlags reads the coats of arms of a file the way the database does, for
 // the tests that write a flag out and read it back.
 func readFlags(content string) []Flag {
-	arms, _ := victoria3.ReadCoatOfArms(script.Parse(content), folders.File{}, &report.Collector{})
+	arms, _ := readText(script.Parse(content), &report.Collector{})
 
 	var flags []Flag
 
 	for key, definition := range arms.All() {
-		flags = append(flags, FromCoatOfArms(definition, Origin{Key: key}))
+		flags = append(flags, FromCoatOfArms(&definition.CoatOfArms, Origin{Key: key}))
 	}
 
 	return flags
@@ -30,28 +32,28 @@ func readFlags(content string) []Flag {
 // is tested there and, from end to end, in internal/database.
 
 func TestFromCoatOfArms(t *testing.T) {
-	arms := &victoria3.CoatOfArms{
+	arms := &coatofarms.CoatOfArms[coatofarms.Instance]{
 		Definition: database.Definition{Key: "ABS"},
-		Pattern:    victoria3.Texture{File: "pattern_solid.tga"},
-		Colors: victoria3.Colors{
-			{Slot: "color1", Value: victoria3.NamedColor{Name: "red"}},
-			{Slot: "color2", Value: victoria3.SlotColor{Slot: "color1"}},
+		Pattern:    coatofarms.Texture{File: "pattern_solid.tga"},
+		Colors: coatofarms.Colors{
+			{Slot: "color1", Value: coatofarms.NamedColor{Name: "red"}},
+			{Slot: "color2", Value: coatofarms.SlotColor{Slot: "color1"}},
 		},
-		Layers: []victoria3.Layer{
-			&victoria3.TexturedEmblem{Texture: victoria3.Texture{File: "te_crow.dds"}, Masks: []int{3}},
-			&victoria3.ColoredEmblem{
-				Texture: victoria3.Texture{File: "ce_solid.dds"},
-				Colors:  victoria3.Colors{{Slot: "color1", Value: victoria3.NamedColor{Name: "yellow"}}},
+		Layers: []coatofarms.Layer[coatofarms.Instance]{
+			&coatofarms.TexturedEmblem[coatofarms.Instance]{Texture: coatofarms.Texture{File: "te_crow.dds"}, Masks: []int{3}},
+			&coatofarms.ColoredEmblem[coatofarms.Instance]{
+				Texture: coatofarms.Texture{File: "ce_solid.dds"},
+				Colors:  coatofarms.Colors{{Slot: "color1", Value: coatofarms.NamedColor{Name: "yellow"}}},
 				Masks:   []int{2},
-				Instances: []victoria3.Instance{
-					{Position: victoria3.Vec2{X: 0.5, Y: 0.9}, Scale: victoria3.Vec2{X: 1, Y: 0.12}},
-					{Position: victoria3.Vec2{X: 0.5, Y: 0.1}, Scale: victoria3.Vec2{X: 1, Y: 0.12}, Rotation: 90},
+				Instances: []coatofarms.Instance{
+					{Position: coatofarms.Vec2{X: 0.5, Y: 0.9}, Scale: coatofarms.Vec2{X: 1, Y: 0.12}},
+					{Position: coatofarms.Vec2{X: 0.5, Y: 0.1}, Scale: coatofarms.Vec2{X: 1, Y: 0.12}, Rotation: 90},
 				},
 			},
-			&victoria3.SubCoatOfArms{
+			&coatofarms.SubCoatOfArms[coatofarms.Instance]{
 				Parent:    "sub_ENG_coa",
-				Colors:    victoria3.Colors{{Slot: "color1", Value: victoria3.NamedColor{Name: "yellow"}}},
-				Instances: []victoria3.Instance{{Offset: victoria3.Vec2{X: 0.25}, Scale: victoria3.Vec2{X: 0.5, Y: 0.5}}},
+				Colors:    coatofarms.Colors{{Slot: "color1", Value: coatofarms.NamedColor{Name: "yellow"}}},
+				Instances: []coatofarms.Instance{{Offset: coatofarms.Vec2{X: 0.25}, Scale: coatofarms.Vec2{X: 0.5, Y: 0.5}}},
 			},
 		},
 	}
@@ -114,12 +116,12 @@ func TestFromCoatOfArms(t *testing.T) {
 }
 
 func TestFromCoatOfArmsKeepsNothingItWasNotGiven(t *testing.T) {
-	arms := &victoria3.CoatOfArms{
+	arms := &coatofarms.CoatOfArms[coatofarms.Instance]{
 		Definition: database.Definition{Key: "RND"},
 
 		// A pattern picked at random is not a file the editor can draw.
-		Pattern: victoria3.Texture{List: "pattern_anarchy"},
-		Layers:  []victoria3.Layer{&victoria3.ColoredEmblem{Texture: victoria3.Texture{File: "ce_solid.dds"}}},
+		Pattern: coatofarms.Texture{List: "pattern_anarchy"},
+		Layers:  []coatofarms.Layer[coatofarms.Instance]{&coatofarms.ColoredEmblem[coatofarms.Instance]{Texture: coatofarms.Texture{File: "ce_solid.dds"}}},
 	}
 
 	flag := FromCoatOfArms(arms, Origin{})
@@ -143,9 +145,9 @@ func TestFromCoatOfArmsKeepsNothingItWasNotGiven(t *testing.T) {
 }
 
 func TestFromCoatOfArmsCopiesTheColours(t *testing.T) {
-	arms := &victoria3.CoatOfArms{
+	arms := &coatofarms.CoatOfArms[coatofarms.Instance]{
 		Definition: database.Definition{Key: "ABS"},
-		Colors:     victoria3.Colors{{Slot: "color1", Value: victoria3.NamedColor{Name: "red"}}},
+		Colors:     coatofarms.Colors{{Slot: "color1", Value: coatofarms.NamedColor{Name: "red"}}},
 	}
 
 	flag := FromCoatOfArms(arms, Origin{})
@@ -153,5 +155,39 @@ func TestFromCoatOfArmsCopiesTheColours(t *testing.T) {
 
 	if first, _ := arms.Colors.Get("color1"); first.Value.Describe() != "red" {
 		t.Errorf("editing the flag changed what was read: %s", first.Value.Describe())
+	}
+}
+
+// TestFromCoatOfArmsKeepsTheDepth keeps the depth Crusader Kings 3 reads for a
+// placement, and gives none to a game that reads none.
+func TestFromCoatOfArmsKeepsTheDepth(t *testing.T) {
+	const text = `ABC = { colored_emblem = { texture = "ce_solid.dds" instance = { depth = 3.5 } } }`
+
+	for game, read := range map[string]func(string) []Flag{
+		"Crusader Kings 3": readFlags,
+		"Victoria 3": func(content string) []Flag {
+			arms, _ := victoria3.ReadCoatOfArms(script.Parse(content), folders.File{}, &report.Collector{})
+
+			var flags []Flag
+			for key, definition := range arms.All() {
+				flags = append(flags, FromCoatOfArms(&definition.CoatOfArms, Origin{Key: key}))
+			}
+
+			return flags
+		},
+	} {
+		want := float32(0)
+		if game == "Crusader Kings 3" {
+			want = 3.5
+		}
+
+		flags := read(text)
+		if len(flags) != 1 {
+			t.Fatalf("%s: read %d flags", game, len(flags))
+		}
+
+		if got := flags[0].Layers[0].(*ColoredEmblem).Instances[0].Depth; got != want {
+			t.Errorf("%s: depth = %v, want %v", game, got, want)
+		}
 	}
 }

@@ -24,6 +24,10 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/kaiser-chris/pdx-parser-go/coatofarms"
+	"github.com/kaiser-chris/pdx-parser-go/crusaderkings3"
+	definitions "github.com/kaiser-chris/pdx-parser-go/database"
+	"github.com/kaiser-chris/pdx-parser-go/europauniversalis5"
 	"github.com/kaiser-chris/pdx-parser-go/folders"
 	"github.com/kaiser-chris/pdx-parser-go/report"
 	"github.com/kaiser-chris/pdx-parser-go/script"
@@ -112,10 +116,10 @@ func (k TextureKind) String() string {
 
 // textureKinds maps the kinds the library reads to the kinds here, which are
 // the same three under the names the interface shows.
-var textureKinds = map[victoria3.TextureKind]TextureKind{
-	victoria3.PatternTexture:        PatternTexture,
-	victoria3.ColoredEmblemTexture:  ColoredEmblemTexture,
-	victoria3.TexturedEmblemTexture: TexturedEmblemTexture,
+var textureKinds = map[coatofarms.TextureKind]TextureKind{
+	coatofarms.PatternTexture:        PatternTexture,
+	coatofarms.ColoredEmblemTexture:  ColoredEmblemTexture,
+	coatofarms.TexturedEmblemTexture: TexturedEmblemTexture,
 }
 
 // Texture is one image a coat of arms can refer to.
@@ -274,20 +278,36 @@ func load(configured []Folder, index int) (*Database, error) {
 	}
 
 	set := folders.Open(sources)
-	heraldry := victoria3.LoadHeraldry(set)
 
 	database := &Database{
-		Name:    folder.Name,
-		Path:    folder.Path,
-		Game:    Detect(folder.Path),
-		Palette: heraldry.Colors,
+		Name: folder.Name,
+		Path: folder.Path,
+		Game: Detect(folder.Path),
 	}
 
-	database.readFlags(heraldry)
-	database.readTextures(heraldry)
+	// The coats of arms are read the way the game they are for reads them,
+	// which for a mod that says nothing of its game is the game underneath it.
+	switch readsAs(configured[:index+1]) {
+	case GameCrusaderKings3:
+		readCoatsOfArms(database, &crusaderkings3.LoadCoatsOfArms(set).Data,
+			func(arms *crusaderkings3.CoatOfArms) *coatofarms.CoatOfArms[crusaderkings3.Instance] {
+				return &arms.CoatOfArms
+			})
+
+	case GameEuropaUniversalis5:
+		readCoatsOfArms(database, &europauniversalis5.LoadCoatsOfArms(set).Data,
+			func(arms *europauniversalis5.CoatOfArms) *coatofarms.CoatOfArms[europauniversalis5.Instance] {
+				return &arms.CoatOfArms
+			})
+
+	default:
+		readCoatsOfArms(database, &victoria3.LoadCoatsOfArms(set).Data,
+			func(arms *victoria3.CoatOfArms) *coatofarms.CoatOfArms[victoria3.Instance] { return &arms.CoatOfArms })
+	}
+
 	database.readGameArt(set)
 	database.readGovernments(set)
-	database.readProblems(set.Diagnostics, heraldry.Diagnostics)
+	database.readProblems(set.Diagnostics)
 
 	sort.Slice(database.Flags, func(first, second int) bool {
 		return database.Flags[first].Name < database.Flags[second].Name
@@ -300,14 +320,48 @@ func load(configured []Folder, index int) (*Database, error) {
 	return database, nil
 }
 
+// readsAs is the game whose way of reading coats of arms a folder is read in,
+// judged the way Set.Game judges the whole set: the folders only Europa
+// Universalis 5 or Crusader Kings 3 have, in it or in a folder loaded
+// underneath it, are taken for that game, since a mod of either often has
+// nothing of its own to tell it apart by. Victoria 3 otherwise, whose folders
+// share their layout with every other game's.
+func readsAs(configured []Folder) Game {
+	for index := len(configured) - 1; index >= 0; index-- {
+		if configured[index].Path == "" {
+			continue
+		}
+
+		switch game := Detect(configured[index].Path); game {
+		case GameCrusaderKings3, GameEuropaUniversalis5:
+			return game
+		}
+	}
+
+	return GameVictoria3
+}
+
+// readCoatsOfArms keeps what a folder holds of the coats of arms read by a
+// game's package: the flags, the textures, the named colours and the
+// problems. arms takes the part of a game's coat of arms every game has.
+func readCoatsOfArms[A any, I coatofarms.Placement[I]](d *Database, data *coatofarms.Data[A], arms func(*A) *coatofarms.CoatOfArms[I]) {
+	d.Palette = data.Colors
+
+	readFlags(d, data, arms)
+	d.readTextures(data.Textures)
+	d.readProblems(data.Diagnostics)
+}
+
 // readFlags keeps the coats of arms this folder defines or changes. The rest
 // belongs to the folders underneath it, which are listed as databases of
 // their own.
-func (d *Database) readFlags(heraldry *victoria3.Heraldry) {
+func readFlags[A any, I coatofarms.Placement[I]](d *Database, data *coatofarms.Data[A], unwrap func(*A) *coatofarms.CoatOfArms[I]) {
 	sources := sourceFiles{}
 
-	for _, arms := range heraldry.CoatOfArms.All() {
-		origin, ok := d.origin(arms)
+	for _, definition := range data.CoatOfArms.All() {
+		arms := unwrap(definition)
+
+		origin, ok := d.origin(&arms.Definition)
 		if !ok {
 			continue
 		}
@@ -378,7 +432,7 @@ func (s sourceFiles) definition(origin pdx.Origin) (string, bool) {
 // origin is where in this folder a coat of arms was written, which is the
 // file the editor writes it back to. A flag the folder does not touch has
 // none.
-func (d *Database) origin(arms *victoria3.CoatOfArms) (pdx.Origin, bool) {
+func (d *Database) origin(arms *definitions.Definition) (pdx.Origin, bool) {
 	origin := pdx.Origin{Database: d.Name, Key: arms.Key}
 	found := false
 
@@ -398,8 +452,8 @@ func (d *Database) origin(arms *victoria3.CoatOfArms) (pdx.Origin, bool) {
 	return origin, found
 }
 
-func (d *Database) readTextures(heraldry *victoria3.Heraldry) {
-	for _, texture := range heraldry.Textures {
+func (d *Database) readTextures(textures []coatofarms.TextureFile) {
+	for _, texture := range textures {
 		if !d.holds(texture.Path) {
 			continue
 		}

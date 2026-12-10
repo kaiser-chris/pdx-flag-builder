@@ -5,10 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/kaiser-chris/pdx-parser-go/folders"
 	"github.com/kaiser-chris/pdx-parser-go/report"
 	"github.com/kaiser-chris/pdx-parser-go/script"
-	"github.com/kaiser-chris/pdx-parser-go/victoria3"
 )
 
 // The game reads a coat of arms as a flat list of layers. What the editor
@@ -390,7 +388,7 @@ func decodeHiddenLayer(body []string) (Layer, string) {
 	collector := &report.Collector{}
 	text := "hidden_layer = {\n" + strings.Join(body, "\n") + "\n}"
 
-	table, _ := victoria3.ReadCoatOfArms(script.Parse(text), folders.File{}, collector)
+	table, _ := readText(script.Parse(text), collector)
 
 	if warnings := collector.Diagnostics.Filter(report.SeverityWarning); len(warnings) > 0 {
 		return nil, warnings[0].Message

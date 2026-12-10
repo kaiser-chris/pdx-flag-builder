@@ -20,6 +20,8 @@ github.com/kaiser-chris/pdx-asset-go v0.7.1 h1:q0OupENKm5g1qPips6UvdYPx87Hve5flL
 github.com/kaiser-chris/pdx-asset-go v0.7.1/go.mod h1:xrg5kExqDSvhQUAfxHs51sgQitrCkze8cWf6LbhLJRY=
 github.com/kaiser-chris/pdx-parser-go v0.9.0 h1:HG3Wr1AywYZzSJKUKzPk5cLg5H9N3YJ9p3rUVDvYRbM=
 github.com/kaiser-chris/pdx-parser-go v0.9.0/go.mod h1:Lv0yJnWl+It4wmcRxp7UwEtbBlnHKgGdFu9OzMK1GsQ=
+github.com/kaiser-chris/pdx-parser-go v0.10.0 h1:eqN1CqtSse8iVkP18TSLYFvPBC9j+VWbXE3AEt4WKic=
+github.com/kaiser-chris/pdx-parser-go v0.10.0/go.mod h1:Lv0yJnWl+It4wmcRxp7UwEtbBlnHKgGdFu9OzMK1GsQ=
 github.com/ncruces/zenity v0.10.15 h1:UaHekkxwt7QjoZmMWtzhqSEtQT97/Cux6FDBWwfyuqk=
 github.com/ncruces/zenity v0.10.15/go.mod h1:45d81tt+vF/UjBjlWE/vvE0oD0hWuHUQld4vPbA4VxE=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
