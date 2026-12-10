@@ -210,3 +210,78 @@ func (a *App) finishPending() {
 	pending.run()
 	a.state.pending = nil
 }
+
+// Labels of the dialog that asks where pasted layers take their colours from.
+const (
+	labelUseFlagColors = "Use This Flag's Colours"
+	labelKeepColors    = "Keep Their Colours"
+	labelRememberPaste = "Don't ask again this session"
+)
+
+// pasteColorsPopup asks how layers that take colours from the flag they came
+// from are to look in this one: in this flag's colours, or in the colours they
+// had.
+func (a *App) pasteColorsPopup() {
+	imgui.SetNextWindowSizeV(gui.ScaledVec2(480, 0), imgui.CondAlways)
+
+	if !imgui.BeginPopupModalV(popupPasteColors, nil, imgui.WindowFlagsNoResize|imgui.WindowFlagsNoSavedSettings) {
+		return
+	}
+	defer imgui.EndPopup()
+
+	layers := &a.state.layers
+	pending := layers.paste
+
+	if pending == nil || layers.clipboard == nil || a.state.flag == nil {
+		imgui.CloseCurrentPopup()
+
+		return
+	}
+
+	imgui.TextWrapped(fmt.Sprintf("%s came from %s and takes colours from it: a colour that refers to one of its "+
+		"colours, or a mask over its pattern.", layers.clipboard.label, layers.clipboard.flag))
+
+	imgui.Spacing()
+	dimmedWrapped(fmt.Sprintf("In %s they can take %s's colours instead, or keep the colours they had, "+
+		"written into the layers themselves. A mask always picks out a part of the pattern it is drawn over.",
+		a.state.flag.Name, a.state.flag.Name))
+	imgui.Spacing()
+
+	gui.Checkbox(labelRememberPaste, &pending.remember)
+
+	imgui.Spacing()
+
+	answer := askColors
+
+	if gui.Button(labelUseFlagColors) || imgui.IsKeyPressedBool(imgui.KeyEnter) {
+		answer = useFlagColors
+	}
+
+	imgui.SameLine()
+
+	if gui.Button(labelKeepColors) {
+		answer = keepOwnColors
+	}
+
+	imgui.SameLine()
+
+	if gui.Button(labelCancel) || imgui.IsKeyPressedBool(imgui.KeyEscape) {
+		layers.paste = nil
+		imgui.CloseCurrentPopup()
+
+		return
+	}
+
+	if answer == askColors {
+		return
+	}
+
+	if pending.remember {
+		layers.colorChoice = answer
+	}
+
+	layers.paste = nil
+	imgui.CloseCurrentPopup()
+
+	a.pasteLayers(pending.into, answer == keepOwnColors)
+}

@@ -69,7 +69,11 @@ type Flag struct {
 }
 
 // Layer is one entry in a flag's stack of layers: a *ColoredEmblem, a
-// *TexturedEmblem or a *SubFlag.
+// *TexturedEmblem, a *SubFlag, a *Group of further layers, or an *Unreadable
+// layer that was commented out and could not be read back.
+//
+// The stack is a tree in the order it is drawn in: the first layer is drawn
+// first, at the back, and a group's layers are drawn where the group stands.
 //
 // Layers are pointers so that the editor can change one where it sits. Clone
 // copies them, so a cloned flag never shares a layer with the original.
@@ -77,12 +81,63 @@ type Layer interface {
 	// InstanceCount is how many placements the file gives the layer.
 	InstanceCount() int
 
+	// Info is what the editor knows about the layer that the game does not:
+	// its name and whether it is hidden.
+	Info() *LayerInfo
+
 	layer()
+}
+
+// LayerInfo is what a layer carries for the editor's sake. The game has no
+// place for it, so it is written as comments, which the game skips: the name
+// after the layer's opening brace, and a hidden layer commented out whole.
+type LayerInfo struct {
+	// Name is what the layer list calls the layer. Empty means unnamed, and
+	// the list falls back to what the layer draws; see DisplayName.
+	Name string
+
+	// Hidden layers are not drawn, here or in the game.
+	Hidden bool
+}
+
+// Info returns the layer's editor information, for the types that embed it.
+func (i *LayerInfo) Info() *LayerInfo { return i }
+
+// Group gathers layers under one name, so that they can be hidden, moved and
+// copied together. The game knows nothing of groups: a group's layers are
+// written where it stands, between two comments that mark where it begins and
+// ends.
+type Group struct {
+	LayerInfo
+
+	Layers []Layer
+
+	// Collapsed is whether the layer list folds the group away. It is the
+	// editor's view of the group rather than part of the flag, so it is
+	// neither written nor undone.
+	Collapsed bool
+}
+
+// Unreadable is a commented out layer that could not be read back, as when a
+// hand edit broke it. It keeps the text exactly as it was written, so that
+// saving the flag does not lose it, and it stays hidden, since there is
+// nothing to draw.
+type Unreadable struct {
+	LayerInfo
+
+	// Text is the commented out lines as they were written, without their
+	// line breaks' ends.
+	Text []string
+
+	// Reason says what was wrong with it.
+	Reason string
 }
 
 // ColoredEmblem is an emblem whose texture is recoloured through the flag's
 // colour slots.
 type ColoredEmblem struct {
+	LayerInfo
+
 	Texture string
 
 	// Colors are the emblem's own slots. A slot may refer back to a slot of
@@ -98,6 +153,8 @@ type ColoredEmblem struct {
 
 // TexturedEmblem is an emblem drawn as it is, without recolouring.
 type TexturedEmblem struct {
+	LayerInfo
+
 	Texture string
 
 	// Mask restricts the emblem to the part of the pattern matching one of the
@@ -110,6 +167,8 @@ type TexturedEmblem struct {
 
 // SubFlag draws another coat of arms as a layer of this one.
 type SubFlag struct {
+	LayerInfo
+
 	// Parent is the name of the coat of arms to draw.
 	Parent string
 
@@ -124,10 +183,14 @@ type SubFlag struct {
 func (*ColoredEmblem) layer()  {}
 func (*TexturedEmblem) layer() {}
 func (*SubFlag) layer()        {}
+func (*Group) layer()          {}
+func (*Unreadable) layer()     {}
 
 func (l *ColoredEmblem) InstanceCount() int  { return len(l.Instances) }
 func (l *TexturedEmblem) InstanceCount() int { return len(l.Instances) }
 func (l *SubFlag) InstanceCount() int        { return len(l.Instances) }
+func (*Group) InstanceCount() int            { return 0 }
+func (*Unreadable) InstanceCount() int       { return 0 }
 
 // Instance is one placement of an emblem on the flag.
 type Instance struct {
@@ -201,9 +264,7 @@ func (f Flag) Clone() Flag {
 	clone.Colors = append(Colors(nil), f.Colors...)
 
 	clone.Layers = make([]Layer, 0, len(f.Layers))
-	for _, layer := range f.Layers {
-		clone.Layers = append(clone.Layers, CloneLayer(layer))
-	}
+	clone.Layers = append(clone.Layers, CloneLayers(f.Layers)...)
 
 	return clone
 }
@@ -231,7 +292,33 @@ func CloneLayer(layer Layer) Layer {
 		clone.Instances = append([]SubInstance(nil), typed.Instances...)
 
 		return &clone
+
+	case *Group:
+		clone := *typed
+		clone.Layers = CloneLayers(typed.Layers)
+
+		return &clone
+
+	case *Unreadable:
+		clone := *typed
+		clone.Text = append([]string(nil), typed.Text...)
+
+		return &clone
 	}
 
 	return layer
+}
+
+// CloneLayers copies a list of layers with everything in it.
+func CloneLayers(layers []Layer) []Layer {
+	if layers == nil {
+		return nil
+	}
+
+	clones := make([]Layer, 0, len(layers))
+	for _, layer := range layers {
+		clones = append(clones, CloneLayer(layer))
+	}
+
+	return clones
 }

@@ -218,7 +218,13 @@ func TestTheIconFontIsLoaded(t *testing.T) {
 		t.Fatal("the interface has no font")
 	}
 
-	for name, icon := range map[string]string{"link": gui.IconLink, "link_off": gui.IconLinkOff} {
+	for name, icon := range map[string]string{
+		"chevron_right": gui.IconChevronRight, "content_copy": gui.IconCopy, "delete": gui.IconDelete,
+		"arrow_downward": gui.IconDown, "library_add": gui.IconDuplicate, "expand_more": gui.IconExpandMore,
+		"folder": gui.IconFolder, "visibility_off": gui.IconHidden, "link": gui.IconLink, "link_off": gui.IconLinkOff,
+		"lock": gui.IconLock, "create_new_folder": gui.IconNewFolder, "content_paste": gui.IconPaste,
+		"arrow_upward": gui.IconUp, "visibility": gui.IconVisible, "warning": gui.IconWarning,
+	} {
 		runes := []rune(icon)
 		if len(runes) != 1 {
 			t.Fatalf("the %s icon is %q, want one code point", name, icon)

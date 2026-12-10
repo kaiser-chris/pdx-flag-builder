@@ -136,7 +136,7 @@ func (a *App) flagDatabaseBody() {
 		case flagColumnName:
 			return compareFold(one.Name, other.Name)
 		case flagColumnLayers:
-			return cmp.Compare(len(one.Layers), len(other.Layers))
+			return cmp.Compare(pdx.Count(one.Layers), pdx.Count(other.Layers))
 		case flagColumnFolder:
 			return compareFold(one.Origin.Database, other.Origin.Database)
 		case flagColumnFile:
@@ -178,7 +178,7 @@ func (a *App) flagDatabaseBody() {
 			}
 
 			imgui.TableSetColumnIndex(flagColumnLayers)
-			plainCell(strconv.Itoa(len(flag.Layers)), height)
+			plainCell(strconv.Itoa(pdx.Count(flag.Layers)), height)
 
 			imgui.TableSetColumnIndex(flagColumnFolder)
 			highlightedCell(flag.Origin.Database, query, height)

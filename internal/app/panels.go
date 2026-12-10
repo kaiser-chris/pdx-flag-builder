@@ -24,6 +24,8 @@ func (a *App) previewPanel() {
 
 		// Clicking the flag gives the panel focus, and with it the arrow keys.
 		focused := imgui.IsWindowFocused()
+		a.state.layers.focused = a.state.layers.focused || focused
+
 		if focused {
 			a.nudge()
 		} else {
@@ -92,6 +94,8 @@ func (a *App) layersPanel() {
 
 	if imgui.BeginV(panelLayers, &a.state.showLayers, 0) {
 		a.layersBody()
+
+		a.state.layers.focused = a.state.layers.focused || imgui.IsWindowFocusedV(imgui.FocusedFlagsRootAndChildWindows)
 	}
 
 	imgui.End()
@@ -134,6 +138,12 @@ func describeLayer(layer pdx.Layer) string {
 
 	case *pdx.SubFlag:
 		return fmt.Sprintf("%s  %s", layerKind(layer), or(typed.Parent, "no parent"))
+
+	case *pdx.Group:
+		return fmt.Sprintf("%s  %s", layerKind(layer), plural(pdx.Count(typed.Layers), "layer", "layers"))
+
+	case *pdx.Unreadable:
+		return fmt.Sprintf("%s  %s", layerKind(layer), typed.Reason)
 	}
 
 	return layerKind(layer)
@@ -147,6 +157,10 @@ func layerKind(layer pdx.Layer) string {
 		return "Textured Emblem"
 	case *pdx.SubFlag:
 		return "Sub Flag"
+	case *pdx.Group:
+		return "Group"
+	case *pdx.Unreadable:
+		return "Unreadable Layer"
 	}
 
 	return "Layer"

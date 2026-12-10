@@ -58,8 +58,71 @@ in the **Selected Layer** panel:
 
 Add layers with **Add Layer**, or straight from the texture database with
 **Add as Layer** and **Set as Pattern**, or from the flag database with
-**Add as Sub Flag**. The arrows next to a layer move it up and down; the layers
-further down are drawn on top.
+**Add as Sub Flag**. A new layer goes in front of the selected one.
+
+#### Layers
+
+The layer list works like an image editor's. The layer in front is at the top,
+and the coat of arms itself, its pattern and colours, is the **Background**
+row at the bottom, always at the back.
+
+- **Hide and show** a layer with the eye beside it. A hidden layer is not drawn
+  in the preview, the thumbnails or the exported image, and the game does not
+  draw it either.
+- **Group** layers into folders with the folder button or **Ctrl+G**. A group
+  folds away with its arrow, and hiding the group hides everything in it.
+- **Name** a layer or a group by double-clicking it or pressing **F2**. An
+  unnamed layer is listed under what it draws.
+- **Restack** layers by dragging them. Drop on the upper half of a row to put
+  them in front of it, on the lower half to put them behind it, and on the
+  middle of a group to put them into it.
+- **Select** several layers with **Ctrl**-click and **Shift**-click.
+- **Copy and paste** layers and whole groups, within a flag or into another
+  one, also between two windows of the tool. Pasting a layer that takes its
+  colours from its flag into a different flag asks whether it takes the new
+  flag's colours or keeps the ones it had. Copied layers are put on the
+  clipboard as script, which pastes straight into a coat of arms file, and
+  layers or a whole coat of arms copied out of a file paste as layers.
+
+Right-click a layer for every command, or use the **Layer** menu:
+
+| Keys                      | Effect                                    |
+|---------------------------|-------------------------------------------|
+| **Ctrl+C** / **Ctrl+X**   | Copy / cut the selected layers            |
+| **Ctrl+V**                | Paste in front of the selection           |
+| **Ctrl+Shift+V**          | Paste into the selected group             |
+| **Ctrl+J**                | Duplicate                                 |
+| **Ctrl+G**                | Group the selection                       |
+| **Ctrl+Shift+G**          | Ungroup                                   |
+| **Ctrl+]** / **Ctrl+[**   | Bring forward / send backward             |
+| **F2**                    | Rename                                    |
+| **Delete**                | Delete                                    |
+
+Names, groups and hidden layers are saved as comments in the coat of arms
+file, which the games skip, so a flag saved with them still loads as it did:
+
+```
+TST_example = {
+	pattern = "pattern_solid.tga"
+
+	textured_emblem = { # layer "Gold border"
+		texture = "te_border.dds"
+	}
+
+	# group "Crest" {
+	colored_emblem = { # layer "Shield"
+		texture = "ce_shield.dds"
+	}
+	# colored_emblem = { # layer "Crown"
+	# 	texture = "ce_crown.dds"
+	# }
+	# } group "Crest"
+}
+```
+
+A hidden layer is commented out whole. The comments can be edited by hand;
+mistakes in them, such as a missing quote or a group that is never closed, are
+repaired as the file is read and listed with the folders' other problems.
 
 Number fields are changed by dragging across them. Double-click one to type a
 number instead. Hold **Shift** while dragging for bigger steps, **Alt** for

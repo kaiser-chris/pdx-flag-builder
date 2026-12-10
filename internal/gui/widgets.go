@@ -372,3 +372,34 @@ func FindWindow(name string) (*imgui.Window, bool) {
 
 	return window, true
 }
+
+// SelectableRow is SelectableSized with flags, for a row of a list that
+// answers a double click or has buttons drawn over it.
+func SelectableRow(label string, selected bool, flags imgui.SelectableFlags, width, height float32) bool {
+	clicked := imgui.SelectableBoolV(label, selected, flags, imgui.Vec2{X: width, Y: height})
+	record(label, selected)
+
+	return clicked
+}
+
+// IconText draws an icon of the icon font at the size of the line, in the
+// text colour, as a picture beside a label rather than a button.
+func IconText(icon string, color imgui.Vec4) {
+	size := imgui.FrameHeight()
+
+	imgui.Dummy(imgui.Vec2{X: size, Y: size})
+	drawIcon(icon, imgui.ItemRectMin(), imgui.ItemRectMax(), color)
+}
+
+// IconButtonColored is IconButton with an icon in a colour of its own, as for
+// an eye that is dimmed while a group around it is hidden.
+func IconButtonColored(id, icon string, color imgui.Vec4) bool {
+	size := imgui.FrameHeight()
+
+	pressed := imgui.ButtonV(id, imgui.Vec2{X: size, Y: size})
+	record(id, false)
+
+	drawIcon(icon, imgui.ItemRectMin(), imgui.ItemRectMax(), color)
+
+	return pressed
+}

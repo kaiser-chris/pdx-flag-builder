@@ -263,7 +263,7 @@ func (a *App) openFlag(flag pdx.Flag) {
 	opened := flag.Clone()
 
 	a.state.flag = &opened
-	a.state.selectedLayer = noLayer
+	a.state.layers.reset()
 	a.state.selectedPlacement = 0
 	a.state.showLayers = true
 	a.state.modified = false
@@ -341,6 +341,9 @@ func (a *App) frame() {
 	a.statusBar()
 	a.dockSpace()
 
+	// The panels note whether they have the keyboard, for the layer shortcuts.
+	a.state.layers.focused = false
+
 	a.previewPanel()
 	a.layersPanel()
 	a.selectedLayerPanel()
@@ -353,6 +356,7 @@ func (a *App) frame() {
 	a.pickerPopup()
 	a.discardPopup()
 	a.renamePopup()
+	a.pasteColorsPopup()
 
 	a.handleShortcuts()
 

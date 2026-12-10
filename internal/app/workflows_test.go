@@ -55,7 +55,7 @@ func TestAddAsSubFlagFromTheFlagDatabase(t *testing.T) {
 		t.Fatalf("last layer = %#v, want a sub flag of TST_split", lastLayer(t, application))
 	}
 
-	if application.state.selectedLayer != len(application.state.flag.Layers)-1 || !application.state.modified {
+	if selectedIndex(application) != len(application.state.flag.Layers)-1 || !application.state.modified {
 		t.Error("the new sub flag is not selected, or the flag does not count as changed")
 	}
 }

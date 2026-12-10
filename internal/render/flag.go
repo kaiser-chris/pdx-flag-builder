@@ -83,7 +83,7 @@ func (p *Painter) ready(flag pdx.Flag, depth int) bool {
 	// the first one missing, so that they are all read at the same time.
 	ready := p.textures.Settled(flag.Pattern)
 
-	for _, layer := range flag.Layers {
+	for _, layer := range pdx.Drawn(flag.Layers) {
 		switch typed := layer.(type) {
 		case *pdx.ColoredEmblem:
 			ready = p.textures.Settled(typed.Texture) && ready
@@ -113,7 +113,7 @@ func (p *Painter) draw(flag pdx.Flag, destination rl.Rectangle, depth int) {
 	p.drawPattern(flag, destination)
 
 	// Layers are drawn in the order they were written, each over the last.
-	for _, layer := range flag.Layers {
+	for _, layer := range pdx.Drawn(flag.Layers) {
 		switch typed := layer.(type) {
 		case *pdx.ColoredEmblem:
 			p.drawColoredEmblem(typed, flag, destination)

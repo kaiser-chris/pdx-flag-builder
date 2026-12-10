@@ -26,7 +26,7 @@ type picker struct {
 	target pickerTarget
 
 	// layer is the layer whose texture or parent is being changed.
-	layer int
+	layer pdx.Path
 
 	search string
 
@@ -35,7 +35,7 @@ type picker struct {
 }
 
 // choose opens the picker.
-func (a *App) choose(target pickerTarget, layer int) {
+func (a *App) choose(target pickerTarget, layer pdx.Path) {
 	a.state.picker = picker{target: target, layer: layer}
 	a.state.popup = popupPicker
 }
@@ -277,26 +277,16 @@ func (a *App) applyChoice(name string) {
 	a.setStatus("%s: %s", a.state.picker.title(), name)
 }
 
-// addLayer puts a new layer on top of the others and selects it.
-func (a *App) addLayer(layer pdx.Layer) {
-	flag := a.state.flag
-	flag.Layers = append(flag.Layers, layer)
-
-	a.state.selectedLayer = len(flag.Layers) - 1
-	a.state.selectedPlacement = 0
-	a.state.showSelected = true
-}
-
-func (a *App) layerAt(index int) (pdx.Layer, bool) {
-	if a.state.flag == nil || index < 0 || index >= len(a.state.flag.Layers) {
+func (a *App) layerAt(at pdx.Path) (pdx.Layer, bool) {
+	if a.state.flag == nil {
 		return nil, false
 	}
 
-	return a.state.flag.Layers[index], true
+	return pdx.At(a.state.flag.Layers, at)
 }
 
-func (a *App) subFlagAt(index int) (*pdx.SubFlag, bool) {
-	layer, ok := a.layerAt(index)
+func (a *App) subFlagAt(at pdx.Path) (*pdx.SubFlag, bool) {
+	layer, ok := a.layerAt(at)
 	if !ok {
 		return nil, false
 	}

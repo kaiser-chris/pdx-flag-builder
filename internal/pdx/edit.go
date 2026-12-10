@@ -1,5 +1,7 @@
 package pdx
 
+import "slices"
+
 // Edits the editor makes to a coat of arms. They are plain functions over the
 // model so that they can be tested without an interface, and the interface
 // only decides when to call them.
@@ -83,4 +85,79 @@ func NewTexturedEmblem(texture string) *TexturedEmblem {
 // NewSubFlag is a sub flag layer as the editor adds one.
 func NewSubFlag(parent string) *SubFlag {
 	return &SubFlag{Parent: parent}
+}
+
+// UsesFlagColors reports whether any of the layers depends on the flag it is
+// part of: a colour slot that refers back to one of the flag's colours, or a
+// mask, which picks out one of the colours of the flag's pattern. Such layers
+// look different in another flag.
+func UsesFlagColors(layers []Layer) bool {
+	uses := false
+
+	Walk(layers, func(_ Path, layer Layer, _ bool) {
+		switch typed := layer.(type) {
+		case *ColoredEmblem:
+			uses = uses || refersToSlots(typed.Colors) || typed.Mask > 0
+		case *TexturedEmblem:
+			uses = uses || typed.Mask > 0
+		case *SubFlag:
+			uses = uses || refersToSlots(typed.Colors)
+		}
+	})
+
+	return uses
+}
+
+func refersToSlots(colors Colors) bool {
+	for _, color := range colors {
+		if _, ok := color.Value.(SlotColor); ok {
+			return true
+		}
+	}
+
+	return false
+}
+
+// KeepFlagColors writes the colours the layers took from the flag they came
+// from into the layers themselves, so that they keep their colours in
+// another flag. A slot the flag did not fill is left referring to the slot.
+// Masks are left alone: they pick out a part of whichever pattern the layer
+// is drawn over, and there is no colour to keep.
+func KeepFlagColors(layers []Layer, from Colors) {
+	Walk(layers, func(_ Path, layer Layer, _ bool) {
+		switch typed := layer.(type) {
+		case *ColoredEmblem:
+			typed.Colors = resolveSlots(typed.Colors, from)
+		case *SubFlag:
+			typed.Colors = resolveSlots(typed.Colors, from)
+		}
+	})
+}
+
+func resolveSlots(colors, from Colors) Colors {
+	resolved := slices.Clone(colors)
+
+	for index, color := range resolved {
+		value := color.Value
+
+		// A flag's slot may itself refer to another of its slots; a handful of
+		// steps is more than any file takes, and stops a loop.
+		for range len(from) + 1 {
+			slot, ok := value.(SlotColor)
+			if !ok {
+				break
+			}
+
+			target, found := from.Get(slot.Slot)
+			if !found {
+				break
+			}
+
+			value = target.Value
+		}
+
+		resolved[index].Value = value
+	}
+
+	return resolved
 }

@@ -32,7 +32,7 @@ func TestIconButtonsHoldTheirIconsInTheMiddle(t *testing.T) {
 	width := int(captured.Width)
 
 	buttons := map[string]uitest.Item{
-		"the layer's delete":     driver.FindAll(panelLayers, labelRemove)[0],
+		"the list's delete":      driver.Find(panelLayers, labelDeleteLayers),
 		"the colour's delete":    driver.FindAll(panelSelected, labelRemoveColor)[0],
 		"the layer's own delete": driver.Find(panelSelected, labelDeleteLayer),
 	}

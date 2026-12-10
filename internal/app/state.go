@@ -23,10 +23,12 @@ const (
 	popupDiscard = "Unsaved Changes"
 	popupRename  = "Save Under a New Name"
 	popupPicker  = "Choose###picker"
+
+	popupPasteColors = "Paste Into Another Flag"
 )
 
-// noLayer is what selectedLayer holds when nothing is selected.
-const noLayer = -1
+// noLayer is what a picker is given for a layer that does not exist yet.
+var noLayer pdx.Path
 
 // databaseEntry is one row of the settings window's folder table. The settings
 // window edits these copies and only writes them back when the user saves, so
@@ -71,11 +73,12 @@ type state struct {
 	textureRows   filteredRows
 
 	// flag is the coat of arms open in the editor, a copy of the one in the
-	// database so that editing it leaves the database alone. selectedLayer is
-	// the index of the layer being edited, or noLayer for the coat of arms
-	// itself.
-	flag          *pdx.Flag
-	selectedLayer int
+	// database so that editing it leaves the database alone.
+	flag *pdx.Flag
+
+	// layers is what the layer list has selected, renamed, dragged and
+	// copied.
+	layers layerState
 
 	// selectedPlacement is the placement of the selected layer that the arrow
 	// keys move while the flag preview has focus. nudging is set while one of
@@ -131,10 +134,9 @@ type state struct {
 
 func newState(settings *config.Settings) state {
 	current := state{
-		showLayers:    true,
-		showSelected:  true,
-		selectedLayer: noLayer,
-		status:        "Ready",
+		showLayers:   true,
+		showSelected: true,
+		status:       "Ready",
 	}
 
 	current.loadFrom(settings)
@@ -152,11 +154,13 @@ func (s *state) loadFrom(settings *config.Settings) {
 	}
 }
 
-// selectedLayerValue returns the layer being looked at.
+// selectedLayerValue returns the layer the Selected Layer panel edits: the
+// first one selected.
 func (s *state) selectedLayerValue() (pdx.Layer, bool) {
-	if s.flag == nil || s.selectedLayer < 0 || s.selectedLayer >= len(s.flag.Layers) {
+	at, ok := s.layers.first()
+	if s.flag == nil || !ok {
 		return nil, false
 	}
 
-	return s.flag.Layers[s.selectedLayer], true
+	return pdx.At(s.flag.Layers, at)
 }

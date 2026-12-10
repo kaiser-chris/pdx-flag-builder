@@ -210,8 +210,8 @@ func TestLayerRowsAreEvenlySized(t *testing.T) {
 	driver.Menu("Databases", windowFlagDatabase)
 	driver.Click("", "TST_emblem")
 
-	coatOfArms := driver.Find(panelLayers, labelCoatOfArms)
-	layer := driver.Find(panelLayers, describeLayer(application.state.flag.Layers[0]))
+	coatOfArms := driver.Find(panelLayers, labelBackground)
+	layer := driver.Find(panelLayers, pdx.DisplayName(application.state.flag.Layers[0]))
 
 	height := func(item uitest.Item) float32 { return item.Max.Y - item.Min.Y }
 

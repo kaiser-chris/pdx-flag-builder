@@ -15,12 +15,22 @@ const interfaceFontSize = 16
 // The icons of Material Symbols, by the code point the font maps them to.
 // Each is a string rather than a rune, since that is what a label is.
 const (
-	IconCopy    = "\ue14d"
-	IconDelete  = "\ue872"
-	IconDown    = "\ue5db"
-	IconLink    = "\ue157"
-	IconLinkOff = "\ue16f"
-	IconUp      = "\ue5d8"
+	IconChevronRight = "\ue5cc"
+	IconCopy         = "\ue14d"
+	IconDelete       = "\ue872"
+	IconDown         = "\ue5db"
+	IconDuplicate    = "\ue02e"
+	IconExpandMore   = "\ue5cf"
+	IconFolder       = "\ue2c7"
+	IconHidden       = "\ue8f5"
+	IconLink         = "\ue157"
+	IconLinkOff      = "\ue16f"
+	IconLock         = "\ue897"
+	IconNewFolder    = "\ue2cc"
+	IconPaste        = "\ue14f"
+	IconUp           = "\ue5d8"
+	IconVisible      = "\ue8f4"
+	IconWarning      = "\ue002"
 )
 
 // iconFontSize is the size the icons are baked at when they stand among text.

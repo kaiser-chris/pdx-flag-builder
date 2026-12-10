@@ -110,6 +110,14 @@ func (a *App) showThumbnail(thumbnail render.Thumbnail, ready bool) {
 		return
 	}
 
+	imgui.ImageV(a.atlasRef(thumbnail), size,
+		imgui.Vec2{X: thumbnail.U0, Y: thumbnail.V0},
+		imgui.Vec2{X: thumbnail.U1, Y: thumbnail.V1})
+}
+
+// atlasRef is the atlas the thumbnails are drawn into, as the interface knows
+// it.
+func (a *App) atlasRef(thumbnail render.Thumbnail) imgui.TextureRef {
 	if a.thumbnailAtlas == nil {
 		// The atlas lives as long as the application, so it is registered with
 		// the backend once. Registering it again every frame would grow the
@@ -118,7 +126,5 @@ func (a *App) showThumbnail(thumbnail render.Thumbnail, ready bool) {
 		a.thumbnailAtlas = &atlas
 	}
 
-	imgui.ImageV(*a.thumbnailAtlas, size,
-		imgui.Vec2{X: thumbnail.U0, Y: thumbnail.V0},
-		imgui.Vec2{X: thumbnail.U1, Y: thumbnail.V1})
+	return *a.thumbnailAtlas
 }

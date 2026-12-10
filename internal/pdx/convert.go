@@ -20,32 +20,41 @@ func FromCoatOfArms(arms *victoria3.CoatOfArms, origin Origin) Flag {
 	}
 
 	for _, layer := range arms.Layers {
-		switch typed := layer.(type) {
-		case *victoria3.ColoredEmblem:
-			flag.Layers = append(flag.Layers, &ColoredEmblem{
-				Texture:   typed.Texture.File,
-				Colors:    append(Colors(nil), typed.Colors...),
-				Mask:      mask(typed.Masks),
-				Instances: instances(typed.Instances),
-			})
-
-		case *victoria3.TexturedEmblem:
-			flag.Layers = append(flag.Layers, &TexturedEmblem{
-				Texture:   typed.Texture.File,
-				Mask:      mask(typed.Masks),
-				Instances: instances(typed.Instances),
-			})
-
-		case *victoria3.SubCoatOfArms:
-			flag.Layers = append(flag.Layers, &SubFlag{
-				Parent:    typed.Parent,
-				Colors:    append(Colors(nil), typed.Colors...),
-				Instances: subInstances(typed.Instances),
-			})
+		if converted, ok := fromLayer(layer); ok {
+			flag.Layers = append(flag.Layers, converted)
 		}
 	}
 
 	return flag
+}
+
+// fromLayer converts one layer the parser library read.
+func fromLayer(layer victoria3.Layer) (Layer, bool) {
+	switch typed := layer.(type) {
+	case *victoria3.ColoredEmblem:
+		return &ColoredEmblem{
+			Texture:   typed.Texture.File,
+			Colors:    append(Colors(nil), typed.Colors...),
+			Mask:      mask(typed.Masks),
+			Instances: instances(typed.Instances),
+		}, true
+
+	case *victoria3.TexturedEmblem:
+		return &TexturedEmblem{
+			Texture:   typed.Texture.File,
+			Mask:      mask(typed.Masks),
+			Instances: instances(typed.Instances),
+		}, true
+
+	case *victoria3.SubCoatOfArms:
+		return &SubFlag{
+			Parent:    typed.Parent,
+			Colors:    append(Colors(nil), typed.Colors...),
+			Instances: subInstances(typed.Instances),
+		}, true
+	}
+
+	return nil, false
 }
 
 // instances converts the placements of an emblem. A layer the file gives no

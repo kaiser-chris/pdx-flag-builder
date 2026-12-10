@@ -106,6 +106,8 @@ func (a *App) menuBar() {
 		imgui.EndMenu()
 	}
 
+	a.layerMenu()
+
 	if gui.BeginMenu("Databases") {
 		gui.MenuToggle(windowFlagDatabase, "", &a.state.showFlagDatabase)
 		gui.MenuToggle(windowTextureDatabase, "", &a.state.showTextureDatabase)
@@ -197,6 +199,8 @@ func (a *App) handleShortcuts() {
 	if io.KeyCtrl() && imgui.IsKeyPressedBool(imgui.KeyComma) {
 		a.state.showSettings = !a.state.showSettings
 	}
+
+	a.layerShortcuts()
 
 	// A text field being edited has an undo of its own, which is the one
 	// Ctrl+Z should reach while typing.

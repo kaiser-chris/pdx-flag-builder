@@ -26,6 +26,7 @@ import (
 
 	"github.com/kaiser-chris/pdx-parser-go/folders"
 	"github.com/kaiser-chris/pdx-parser-go/report"
+	"github.com/kaiser-chris/pdx-parser-go/script"
 	"github.com/kaiser-chris/pdx-parser-go/victoria3"
 
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/pdx"
@@ -250,14 +251,75 @@ func load(configured []Folder, index int) (*Database, error) {
 // belongs to the folders underneath it, which are listed as databases of
 // their own.
 func (d *Database) readFlags(heraldry *victoria3.Heraldry) {
+	sources := sourceFiles{}
+
 	for _, arms := range heraldry.CoatOfArms.All() {
 		origin, ok := d.origin(arms)
 		if !ok {
 			continue
 		}
 
-		d.Flags = append(d.Flags, pdx.FromCoatOfArms(arms, origin))
+		flag := pdx.FromCoatOfArms(arms, origin)
+
+		// The names, groups and hidden layers the editor keeps are comments in
+		// the definition, which only its own text still has. A definition
+		// put together from several files has no one text that holds all its
+		// layers, so its layers stay as the game reads them.
+		if len(arms.Origins) == 1 {
+			if text, ok := sources.definition(origin); ok {
+				layers, problems := pdx.ReadLayout(text, flag.Layers)
+				flag.Layers = layers
+
+				for _, problem := range problems {
+					d.Problems = append(d.Problems, Problem{
+						Path:    origin.Path,
+						Message: fmt.Sprintf("%s: line %d: %s", arms.Key, origin.Line+problem.Line-1, problem.Message),
+					})
+				}
+			}
+		}
+
+		d.Flags = append(d.Flags, flag)
 	}
+}
+
+// sourceFiles holds the coat of arms files read for the text of their
+// definitions, so that a file with many flags is read and parsed once.
+type sourceFiles map[string]*sourceFile
+
+type sourceFile struct {
+	text     string
+	document *script.Document
+}
+
+// definition returns the text of the definition at origin, from its key to
+// its closing brace.
+func (s sourceFiles) definition(origin pdx.Origin) (string, bool) {
+	file, ok := s[origin.Path]
+	if !ok {
+		data, err := os.ReadFile(origin.Path)
+		if err != nil {
+			s[origin.Path] = nil
+
+			return "", false
+		}
+
+		text := string(data)
+		file = &sourceFile{text: text, document: script.Parse(text)}
+		s[origin.Path] = file
+	}
+
+	if file == nil {
+		return "", false
+	}
+
+	for _, field := range file.document.Fields {
+		if field.Key == origin.Key && field.Line == origin.Line && field.End <= len(file.text) {
+			return file.text[field.Start:field.End], true
+		}
+	}
+
+	return "", false
 }
 
 // origin is where in this folder a coat of arms was written, which is the

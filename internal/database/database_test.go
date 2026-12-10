@@ -3,7 +3,10 @@ package database
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/kaiser-chris/pdx-flag-builder-go/internal/pdx"
 )
 
 // write creates a file and every folder leading to it.
@@ -231,5 +234,65 @@ func TestModsAreReadOnTopOfTheGame(t *testing.T) {
 	// The game's own version is still listed under the game.
 	if first, _ := set[0].Flags[0].Colors.Get("color1"); first.Value.Describe() != "red" {
 		t.Errorf("the game's ABS = %v, want it untouched", first.Value)
+	}
+}
+
+func TestLoadReadsTheLayoutComments(t *testing.T) {
+	root := victoriaFolder(t)
+	write(t, filepath.Join(root, "common", "coat_of_arms", "coat_of_arms", "03_layout.txt"), "LAY = {\n"+
+		"\tpattern = \"pattern_solid.tga\"\n"+
+		"\n"+
+		"\t# group \"Crest\" {\n"+
+		"\tcolored_emblem = { # layer \"Shield\"\n"+
+		"\t\ttexture = \"ce_solid.dds\"\n"+
+		"\t}\n"+
+		"\t# colored_emblem = { # layer \"Moon\"\n"+
+		"\t# \ttexture = \"ce_solid.dds\"\n"+
+		"\t# }\n"+
+		"\t# } group \"Crest\n"+
+		"}\n")
+
+	database, err := Load(Folder{Name: "game", Path: root})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	var layers []pdx.Layer
+
+	for _, flag := range database.Flags {
+		if flag.Name == "LAY" {
+			layers = flag.Layers
+		}
+	}
+
+	if len(layers) != 1 {
+		t.Fatalf("layers = %#v, want one group", layers)
+	}
+
+	crest, ok := layers[0].(*pdx.Group)
+	if !ok || crest.Name != "Crest" || len(crest.Layers) != 2 {
+		t.Fatalf("group = %#v", layers[0])
+	}
+
+	if shield := crest.Layers[0].Info(); shield.Name != "Shield" || shield.Hidden {
+		t.Errorf("shield = %+v", shield)
+	}
+
+	if moon := crest.Layers[1].Info(); moon.Name != "Moon" || !moon.Hidden {
+		t.Errorf("moon = %+v", moon)
+	}
+
+	// The closing comment lost its closing quote, which is reported with the
+	// line it is on in the file.
+	found := false
+
+	for _, problem := range database.Problems {
+		if strings.Contains(problem.Message, "LAY: line 11:") && strings.Contains(problem.Message, "no closing quote") {
+			found = true
+		}
+	}
+
+	if !found {
+		t.Errorf("the broken comment was not reported: %v", database.Problems)
 	}
 }

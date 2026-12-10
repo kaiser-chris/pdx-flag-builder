@@ -27,27 +27,42 @@ func openFixture(t *testing.T, application *App, driver *uitest.Driver, name str
 	driver.Frames(2)
 }
 
-// selectLayer clicks a layer in the layer list. Layers using the same texture
-// read the same, so the row is picked among the ones with its label by how many
-// alike layers come before it.
+// selectLayer clicks a layer of the flag itself in the layer list. Layers using
+// the same texture read the same, so the row is picked among the ones with its
+// label by how many alike layers are listed before it. The list starts with the
+// layer in front, so those are the ones after it in the flag.
 func selectLayer(t *testing.T, application *App, driver *uitest.Driver, index int) {
 	t.Helper()
 
 	layers := application.state.flag.Layers
-	label := describeLayer(layers[index])
+	label := pdx.DisplayName(layers[index])
 
 	alike := 0
-	for _, earlier := range layers[:index] {
-		if describeLayer(earlier) == label {
+	for _, later := range layers[index+1:] {
+		if pdx.DisplayName(later) == label {
 			alike++
 		}
 	}
 
 	driver.ClickItem(driver.FindAll(panelLayers, label)[alike])
 
-	if application.state.selectedLayer != index {
-		t.Fatalf("selected layer = %d, want %d", application.state.selectedLayer, index)
+	if got := selectedIndex(application); got != index {
+		t.Fatalf("selected layer = %d, want %d", got, index)
 	}
+}
+
+// noSelection is what selectedIndex says when the coat of arms is selected.
+const noSelection = -1
+
+// selectedIndex is the index in the flag of the first selected layer, for the
+// tests on flags without groups.
+func selectedIndex(application *App) int {
+	at, ok := application.state.layers.first()
+	if !ok || len(at) != 1 {
+		return noSelection
+	}
+
+	return at[0]
 }
 
 func TestAddLayerThroughThePicker(t *testing.T) {
@@ -69,9 +84,9 @@ func TestAddLayerThroughThePicker(t *testing.T) {
 		t.Fatalf("layer = %#v, want a coloured emblem with ce_square.png", flag.Layers[0])
 	}
 
-	if application.state.selectedLayer != 0 || !application.state.modified {
+	if selectedIndex(application) != 0 || !application.state.modified {
 		t.Errorf("selected %d, modified %v; want the new layer selected and the flag modified",
-			application.state.selectedLayer, application.state.modified)
+			selectedIndex(application), application.state.modified)
 	}
 
 	// A new emblem covers the flag, in the marker colours of its own texture,
@@ -100,27 +115,27 @@ func TestReorderAndRemoveLayers(t *testing.T) {
 
 	first, second := flag.Layers[0], flag.Layers[1]
 
-	// Move the first layer down: the two swap, and the selection follows.
+	// Bring the back layer forward: the two swap, and the selection follows.
 	selectLayer(t, application, driver, 0)
-	driver.ClickItem(driver.FindAll(panelLayers, labelMoveDown)[0])
+	driver.Shortcut(imgui.ModCtrl, imgui.KeyRightBracket)
 
 	if flag.Layers[0] != second || flag.Layers[1] != first {
 		t.Fatal("moving the first layer down did not swap the two layers")
 	}
 
-	if application.state.selectedLayer != 1 {
-		t.Errorf("selection stayed at %d, want it to follow the layer to 1", application.state.selectedLayer)
+	if got := selectedIndex(application); got != 1 {
+		t.Errorf("selection stayed at %d, want it to follow the layer to 1", got)
 	}
 
-	// Remove the top one.
-	driver.ClickItem(driver.FindAll(panelLayers, labelRemove)[1])
+	// Remove the one in front, which is still selected.
+	driver.Click(panelLayers, labelDeleteLayers)
 
 	if len(flag.Layers) != 1 || flag.Layers[0] != second {
 		t.Fatalf("after removing the top layer got %d layers", len(flag.Layers))
 	}
 
-	if application.state.selectedLayer != noLayer {
-		t.Errorf("selection = %d after its layer was removed, want the coat of arms", application.state.selectedLayer)
+	if got := selectedIndex(application); got != noSelection {
+		t.Errorf("selection = %d after its layer was removed, want the coat of arms", got)
 	}
 }
 
@@ -128,7 +143,8 @@ func TestUndoAndRedo(t *testing.T) {
 	application, driver := startApp(t)
 	openFixture(t, application, driver, "TST_emblem")
 
-	driver.Click(panelLayers, labelRemove)
+	selectLayer(t, application, driver, 0)
+	driver.Click(panelLayers, labelDeleteLayers)
 
 	if len(application.state.flag.Layers) != 0 {
 		t.Fatal("the layer was not removed")
@@ -423,8 +439,8 @@ func TestDuplicateAndDeleteTheSelectedLayer(t *testing.T) {
 		t.Fatalf("the copy is %#v, want a coloured emblem of its own", flag.Layers[1])
 	}
 
-	if application.state.selectedLayer != 1 {
-		t.Errorf("selected layer = %d, want the copy at 1", application.state.selectedLayer)
+	if got := selectedIndex(application); got != 1 {
+		t.Errorf("selected layer = %d, want the copy at 1", got)
 	}
 
 	if copied.Texture != original.Texture || len(copied.Colors) != len(original.Colors) {
@@ -445,8 +461,8 @@ func TestDuplicateAndDeleteTheSelectedLayer(t *testing.T) {
 		t.Fatalf("got %d layers after deleting the copy, want only the original", len(flag.Layers))
 	}
 
-	if application.state.selectedLayer != noLayer {
-		t.Errorf("selection = %d after its layer was deleted, want the coat of arms", application.state.selectedLayer)
+	if got := selectedIndex(application); got != noSelection {
+		t.Errorf("selection = %d after its layer was deleted, want the coat of arms", got)
 	}
 
 	// Deleting it is a step of its own to undo, and so is duplicating it.

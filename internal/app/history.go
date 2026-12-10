@@ -123,8 +123,6 @@ func (a *App) restore(flag pdx.Flag) {
 	a.state.history.dirty = false
 	a.state.modified = true
 
-	// The selection may point past the end of a flag with fewer layers.
-	if a.state.selectedLayer >= len(restored.Layers) {
-		a.state.selectedLayer = noLayer
-	}
+	// The selection may point at layers the restored flag does not have.
+	a.pruneSelection()
 }
