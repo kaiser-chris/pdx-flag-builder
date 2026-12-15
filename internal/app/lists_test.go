@@ -373,3 +373,81 @@ func TestReloadIsOffWithoutFolders(t *testing.T) {
 		t.Errorf("status = %q, want it left at %q", application.state.status, status)
 	}
 }
+
+// A set of Crusader Kings 3 narrows its emblems down to a category of its
+// designer, in the picker and in the texture database.
+func TestCrusaderKingsFiltersEmblemsByCategory(t *testing.T) {
+	application, driver := startApp(t, asCrusaderKings(t), func(settings *config.Settings) {
+		root := settings.Databases[0].Path
+
+		writePNG(t, filepath.Join(root, "gfx", "coat_of_arms", "colored_emblems", "ce_lion.png"), 32, 32,
+			func(int, int) color.RGBA { return emblemFirst })
+
+		// An emblem the files give no category.
+		writePNG(t, filepath.Join(root, "gfx", "coat_of_arms", "colored_emblems", "ce_loose.png"), 32, 32,
+			func(int, int) color.RGBA { return emblemFirst })
+
+		// The square is hidden from the game's designer, which the editor
+		// pays no heed to.
+		writeFile(t, filepath.Join(root, "gfx", "coat_of_arms", "colored_emblems", "50_designer.txt"), `
+ce_square.png = { colors = 1 category = crosses_and_knots visible = no }
+ce_lion.png = { colors = 1 category = animals }
+`)
+	})
+
+	if got := application.state.library.emblemCategories; len(got) != 2 {
+		t.Fatalf("categories = %v, want those of the designer", got)
+	}
+
+	driver.Menu("File", "New Flag")
+	driver.Click("", labelAddLayer)
+	driver.Click("", "Colored Emblem...")
+
+	if !driver.Exists("", "ce_square.png") || !driver.Exists("", "ce_lion.png") || !driver.Exists("", "ce_loose.png") {
+		t.Fatal("the picker does not start with every emblem, in a category or not")
+	}
+
+	driver.Click("", labelCategory)
+	driver.Click("", "Crosses And Knots")
+
+	if driver.Exists("", "ce_lion.png") || driver.Exists("", "ce_loose.png") || !driver.Exists("", "ce_square.png") {
+		t.Error("the picker is not narrowed down to the crosses and knots")
+	}
+
+	driver.Click("", labelCategory)
+	driver.Click("", labelNoCategory)
+
+	if driver.Exists("", "ce_lion.png") || driver.Exists("", "ce_square.png") || !driver.Exists("", "ce_loose.png") {
+		t.Error("the picker is not narrowed down to the emblems without a category")
+	}
+
+	driver.Click("", "Cancel")
+
+	driver.Menu("Databases", windowTextureDatabase)
+	driver.Click("", labelCategory)
+	driver.Click("", "Animals")
+
+	if driver.Exists("", "ce_square.png") || !driver.Exists("", "ce_lion.png") {
+		t.Error("the texture database is not narrowed down to the animals")
+	}
+
+	// The patterns have no category, and so are left out of one.
+	if driver.Exists("", "pattern_split.png") {
+		t.Error("a pattern is listed among the animals")
+	}
+}
+
+// A set of another game has no categories to offer.
+func TestOtherGamesOfferNoCategories(t *testing.T) {
+	_, driver := startApp(t)
+
+	driver.Menu("Databases", windowTextureDatabase)
+
+	if !driver.Exists("", "pattern_split.png") {
+		t.Fatal("the texture database lists nothing")
+	}
+
+	if driver.Exists("", labelCategory) {
+		t.Error("the texture database offers categories for Victoria 3")
+	}
+}

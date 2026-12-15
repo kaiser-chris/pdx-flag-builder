@@ -30,13 +30,18 @@ type picker struct {
 
 	search string
 
+	// category narrows the emblems on offer down to one category, or is
+	// empty for all of them.
+	category string
+
 	// rows are the flags or textures on offer that the search matches.
 	rows filteredRows
 }
 
 // choose opens the picker.
 func (a *App) choose(target pickerTarget, layer pdx.Path) {
-	a.state.picker = picker{target: target, layer: layer}
+	// The category stays as it was, for adding emblem after emblem of one.
+	a.state.picker = picker{target: target, layer: layer, category: a.state.picker.category}
 	a.state.popup = popupPicker
 }
 
@@ -108,6 +113,12 @@ func (a *App) pickerPopup() {
 	imgui.SetNextItemWidth(-1)
 	gui.InputText("##picker-search", "Search by name or folder", &a.state.picker.search)
 
+	if kind, ok := a.pickerTextureKind(); ok && kind == database.ColoredEmblemTexture {
+		if a.categoryFilter("picker-category", &a.state.picker.category, a.state.library.uncategorizedEmblems) {
+			a.state.picker.rows.invalidate()
+		}
+	}
+
 	query := a.state.picker.search
 	listsFlags := a.state.picker.listsFlags()
 	rows := a.pickerRows(query, listsFlags)
@@ -172,7 +183,7 @@ func (a *App) pickerRows(query string, listsFlags bool) []int {
 		func(index int, query string) bool {
 			texture := &library.textures[index]
 
-			return ok && texture.Kind == kind &&
+			return ok && texture.Kind == kind && inCategory(texture, a.state.picker.category) &&
 				(containsFold(texture.Name, query) || containsFold(texture.Database, query))
 		})
 }

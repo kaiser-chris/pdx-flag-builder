@@ -242,6 +242,10 @@ func (a *App) textureDatabaseBody() {
 	imgui.SetNextItemWidth(-1)
 	gui.InputText("##texture-search", "Search by name, kind or folder", &a.state.textureSearch)
 
+	if a.categoryFilter("texture-category", &a.state.textureCategory, library.uncategorizedTextures) {
+		a.state.textureRows.invalidate()
+	}
+
 	query := a.state.textureSearch
 	rows := a.state.textureRows.get(
 		query,
@@ -250,9 +254,10 @@ func (a *App) textureDatabaseBody() {
 		func(index int, query string) bool {
 			texture := &library.textures[index]
 
-			return containsFold(texture.Name, query) ||
-				containsFold(texture.Kind.String(), query) ||
-				containsFold(texture.Database, query)
+			return inCategory(texture, a.state.textureCategory) &&
+				(containsFold(texture.Name, query) ||
+					containsFold(texture.Kind.String(), query) ||
+					containsFold(texture.Database, query))
 		},
 	)
 

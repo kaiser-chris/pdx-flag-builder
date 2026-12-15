@@ -33,6 +33,15 @@ type library struct {
 	// offers to draw a coat of arms in.
 	governments []database.Government
 
+	// emblemCategories are the categories the emblems are listed under, which
+	// only a set of Crusader Kings 3 has.
+	emblemCategories []string
+
+	// uncategorizedEmblems and uncategorizedTextures say some colored
+	// emblems, and some textures of any kind, have no category, which the
+	// filter then offers as a choice of its own.
+	uncategorizedEmblems, uncategorizedTextures bool
+
 	// paletteNames are the named colours in alphabetical order, for the colour
 	// picker.
 	paletteNames []string
@@ -100,6 +109,8 @@ func (l *library) poll(folders []config.Database) bool {
 		l.textures = result.set.Textures()
 		l.palette = result.set.Palette()
 		l.governments = result.set.Governments()
+		l.emblemCategories = result.set.EmblemCategories()
+		l.uncategorizedEmblems, l.uncategorizedTextures = uncategorized(l.textures)
 		l.paletteNames = slices.Sorted(maps.Keys(l.palette))
 		l.loading = false
 		l.result = nil
@@ -203,4 +214,22 @@ func (f *filteredRows) inOrder(order tableOrder, compare func(first, second, col
 // compareFold compares two strings the way a user reads them, ignoring case.
 func compareFold(first, second string) int {
 	return strings.Compare(strings.ToLower(first), strings.ToLower(second))
+}
+
+// uncategorized reports whether some colored emblems, and some textures of
+// any kind, have no category. Patterns and textured emblems never have one.
+func uncategorized(textures []database.Texture) (emblems, anyKind bool) {
+	for index := range textures {
+		if textures[index].Category != "" {
+			continue
+		}
+
+		anyKind = true
+
+		if textures[index].Kind == database.ColoredEmblemTexture {
+			return true, true
+		}
+	}
+
+	return false, anyKind
 }

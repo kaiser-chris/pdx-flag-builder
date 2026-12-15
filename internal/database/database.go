@@ -132,6 +132,10 @@ type Texture struct {
 
 	Kind TextureKind
 
+	// Category is the category Crusader Kings 3's coat of arms designer
+	// lists a colored emblem under, such as animals, or empty.
+	Category string
+
 	// Database is the name of the configured folder it came from.
 	Database string
 }
@@ -172,6 +176,12 @@ type Database struct {
 	// Governments are the governments the folder defines, which only
 	// Crusader Kings 3 draws its coats of arms by.
 	Governments []Government
+
+	// EmblemCategories are the categories Crusader Kings 3's coat of arms
+	// designer lists its colored emblems under, by file name, as this folder
+	// and those underneath it have them, hidden from the designer or not. An
+	// emblem the files give no category has none.
+	EmblemCategories map[string]string
 
 	Problems []Problem
 }
@@ -294,6 +304,8 @@ func load(configured []Folder, index int) (*Database, error) {
 				return &arms.CoatOfArms
 			})
 
+		database.readDesigner(set)
+
 	case GameEuropaUniversalis5:
 		readCoatsOfArms(database, &europauniversalis5.LoadCoatsOfArms(set).Data,
 			func(arms *europauniversalis5.CoatOfArms) *coatofarms.CoatOfArms[europauniversalis5.Instance] {
@@ -318,6 +330,25 @@ func load(configured []Folder, index int) (*Database, error) {
 	})
 
 	return database, nil
+}
+
+// readDesigner keeps the categories the coat of arms designer of Crusader
+// Kings 3 lists the emblems under, and the problems with this folder's own
+// lists.
+func (d *Database) readDesigner(set *folders.Set) {
+	designer := crusaderkings3.LoadDesigner(set)
+
+	d.EmblemCategories = map[string]string{}
+
+	for name, emblem := range designer.Emblems.All() {
+		// The designer leaves out the emblems it hides; the editor offers every
+		// emblem, so it lists a hidden one under its category all the same.
+		if emblem.Category != "" {
+			d.EmblemCategories[name] = emblem.Category
+		}
+	}
+
+	d.readProblems(designer.Diagnostics)
 }
 
 // readsAs is the game whose way of reading coats of arms a folder is read in,

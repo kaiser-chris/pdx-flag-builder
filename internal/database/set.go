@@ -1,6 +1,8 @@
 package database
 
 import (
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -36,7 +38,7 @@ func (s Set) Texture(name string) (Texture, bool) {
 
 		for _, texture := range database.Textures {
 			if strings.EqualFold(texture.Name, name) {
-				return texture, true
+				return categorized(texture, s.emblemCategories()), true
 			}
 		}
 	}
@@ -122,6 +124,14 @@ func (s Set) Textures() []Texture {
 		textures = append(textures, database.Textures...)
 	}
 
+	// An emblem is listed under the category the folders on top give it,
+	// whichever folder its picture is in.
+	categories := s.emblemCategories()
+
+	for index := range textures {
+		textures[index] = categorized(textures[index], categories)
+	}
+
 	sort.Slice(textures, func(first, second int) bool {
 		if textures[first].Name == textures[second].Name {
 			return textures[first].Database < textures[second].Database
@@ -131,6 +141,33 @@ func (s Set) Textures() []Texture {
 	})
 
 	return textures
+}
+
+// emblemCategories are the categories of the emblems as the last folder that
+// has any reads them. A folder is read with those before it underneath, so its
+// categories are already those of the whole stack, a mod's hiding an emblem of
+// the game included.
+func (s Set) emblemCategories() map[string]string {
+	for index := len(s) - 1; index >= 0; index-- {
+		if s[index].EmblemCategories != nil {
+			return s[index].EmblemCategories
+		}
+	}
+
+	return nil
+}
+
+// EmblemCategories are the categories the emblems are listed under, once
+// each, sorted. None for a game whose folders give none, which is every
+// game but Crusader Kings 3.
+func (s Set) EmblemCategories() []string {
+	unique := map[string]bool{}
+
+	for _, category := range s.emblemCategories() {
+		unique[category] = true
+	}
+
+	return slices.Sorted(maps.Keys(unique))
 }
 
 // FlagCount is how many coats of arms were read in total.
@@ -151,4 +188,15 @@ func (s Set) TextureCount() int {
 	}
 
 	return total
+}
+
+// categorized gives a colored emblem the category it is listed under. The
+// category is not the folder's to say on its own: a mod loaded on top of the
+// folder the picture is in can move it to another, or hide it.
+func categorized(texture Texture, categories map[string]string) Texture {
+	if texture.Kind == ColoredEmblemTexture {
+		texture.Category = categories[texture.Name]
+	}
+
+	return texture
 }

@@ -36,6 +36,13 @@ The tool reads its flags and textures from the game and from your mods:
 **Databases → Flag Database** lists every coat of arms that was found, with a
 preview. **Databases → Texture Database** lists the patterns and emblems. Type
 into the search box to narrow a list down, and click a column header to sort it.
+For Crusader Kings 3, a **Category** list narrows the emblems down to one of the
+categories of the game's coat of arms designer, in the texture database and when
+choosing an emblem. It starts on **All Categories**, which lists everything,
+and offers every category the folders' `gfx/coat_of_arms/colored_emblems` files
+name, a mod's own included, written as its words: `crosses_and_knots` is
+Crosses And Knots. **No Category** lists what the files give no category. An
+emblem the game hides from its designer is listed all the same.
 
 Click a flag to open it. **File → New Flag** starts from an empty one.
 

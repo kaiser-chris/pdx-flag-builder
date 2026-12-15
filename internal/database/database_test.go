@@ -417,3 +417,47 @@ func TestCrusaderKingsReadsItsOwnWay(t *testing.T) {
 		t.Errorf("depth = %v, want 2", depth)
 	}
 }
+
+// TestEmblemCategories lists the emblems of Crusader Kings 3 under the
+// categories of its designer, as the topmost folder has them: a mod can hide
+// an emblem of the game, which keeps the category it gives, and move another
+// to a category of its own; one it gives no category has none.
+func TestEmblemCategories(t *testing.T) {
+	game := t.TempDir()
+	write(t, filepath.Join(game, "common", "landed_titles", "00_landed_titles.txt"), "")
+	write(t, filepath.Join(game, "gfx", "coat_of_arms", "colored_emblems", "ce_lion.dds"), "")
+	write(t, filepath.Join(game, "gfx", "coat_of_arms", "colored_emblems", "ce_lis.dds"), "")
+	write(t, filepath.Join(game, "gfx", "coat_of_arms", "colored_emblems", "ce_cross.dds"), "")
+	write(t, filepath.Join(game, "gfx", "coat_of_arms", "colored_emblems", "50_designer.txt"), `
+		ce_lion.dds = { category = animals }
+		ce_lis.dds = { category = abstract }
+		ce_cross.dds = { category = crosses_and_knots }
+	`)
+
+	mod := t.TempDir()
+	write(t, filepath.Join(mod, "gfx", "coat_of_arms", "colored_emblems", "60_mod.txt"), `
+		ce_lis.dds = { category = royal_symbols }
+		ce_cross.dds = { visible = no }
+		ce_lion.dds = { visible = no category = animals }
+	`)
+
+	set, problems := LoadAll([]Folder{{Name: "game", Path: game}, {Name: "mod", Path: mod}})
+	if len(problems) > 0 {
+		t.Fatalf("problems = %v, want none", problems)
+	}
+
+	if got, want := strings.Join(set.EmblemCategories(), " "), "animals royal_symbols"; got != want {
+		t.Errorf("categories = %s, want %s", got, want)
+	}
+
+	for name, want := range map[string]string{"ce_lion.dds": "animals", "ce_lis.dds": "royal_symbols", "ce_cross.dds": ""} {
+		if texture, ok := set.Texture(name); !ok || texture.Category != want {
+			t.Errorf("%s = %+v, want the category %q", name, texture, want)
+		}
+	}
+
+	victoria, _ := LoadAll([]Folder{{Name: "game", Path: victoriaFolder(t)}})
+	if got := victoria.EmblemCategories(); len(got) != 0 {
+		t.Errorf("Victoria 3 categories = %v, want none", got)
+	}
+}

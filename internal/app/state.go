@@ -72,6 +72,10 @@ type state struct {
 	textureSearch string
 	textureRows   filteredRows
 
+	// textureCategory narrows the textures down to the emblems of one
+	// category, or empty for all of them.
+	textureCategory string
+
 	// flag is the coat of arms open in the editor, a copy of the one in the
 	// database so that editing it leaves the database alone.
 	flag *pdx.Flag
