@@ -41,6 +41,9 @@ func (p LayoutProblem) String() string {
 // textured_emblem or a sub, assigned.
 var layerOpening = regexp.MustCompile(`^(colored_emblem|textured_emblem|sub)\s*=`)
 
+// placementOpening matches the start of a placement inside a layer.
+var placementOpening = regexp.MustCompile(`^instance\s*=`)
+
 // ReadLayout arranges the layers the parser read from a definition, flat and
 // in the order they are written, by the comments in the definition's text:
 // names, groups and hidden layers, which are commented out and so missing
@@ -59,12 +62,18 @@ func ReadLayout(source string, flat []Layer) ([]Layer, []LayoutProblem) {
 		lines: strings.Split(strings.ReplaceAll(source, "\r\n", "\n"), "\n"),
 		flat:  flat,
 		names: make([]string, len(flat)),
+
+		placements: make([][]string, len(flat)),
 	}
 
 	r.read()
 
 	if r.mismatch || r.next != len(flat) {
 		return flat, nil
+	}
+
+	for index, names := range r.placements {
+		namePlacements(flat[index], names)
 	}
 
 	for index, name := range r.names {
@@ -85,6 +94,10 @@ type layoutReader struct {
 	// the layers only once the whole text has been matched up with them, so
 	// that a text that does not match leaves the layers as they were.
 	names []string
+
+	// placements are the names found for the placements of the layers of
+	// flat, given to them along with names.
+	placements [][]string
 
 	root   []Layer
 	groups []openGroup
@@ -174,6 +187,8 @@ func (r *layoutReader) realLayer(line int, comment string) {
 		r.accept(mark)
 		r.names[r.next] = mark.name
 	}
+
+	r.placements[r.next] = r.placementNames(r.lines[line:], line)
 
 	r.next++
 
@@ -359,6 +374,7 @@ func (r *layoutReader) hiddenLayer(start int) int {
 	}
 
 	layer.Info().Name = name
+	namePlacements(layer, r.placementNames(body, start))
 	layer.Info().Hidden = hidden
 	r.add(layer)
 
@@ -692,4 +708,51 @@ func describeLayer(layer Layer, name string) string {
 	}
 
 	return DisplayName(layer)
+}
+
+// placementNames reads the names written after the opening braces of a
+// layer's placements, from the lines of the layer, the first of which opens
+// it and is line first of the definition. A placement without a name has an
+// empty one. A comment that does not name the placement in quotes is one of
+// the author's own, and is left alone.
+func (r *layoutReader) placementNames(lines []string, first int) []string {
+	var names []string
+
+	depth := 0
+
+	for index, line := range lines {
+		code, comment, delta := scanLine(line)
+
+		if depth == 1 && placementOpening.MatchString(strings.TrimSpace(code)) {
+			name := ""
+
+			if mark, ok := r.mark(first+index, comment, markInstance); ok && mark.quoted {
+				r.accept(mark)
+				name = mark.name
+			}
+
+			names = append(names, name)
+		}
+
+		depth += delta
+
+		if depth <= 0 {
+			break
+		}
+	}
+
+	return names
+}
+
+// namePlacements gives a layer's placements the names read for them, when
+// there are as many names as placements: otherwise the text does not say
+// which name belongs to which.
+func namePlacements(layer Layer, names []string) {
+	if len(names) != len(PlacementNames(layer)) {
+		return
+	}
+
+	for index, name := range names {
+		SetPlacementName(layer, index, name)
+	}
 }

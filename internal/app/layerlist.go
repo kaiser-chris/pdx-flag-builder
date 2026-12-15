@@ -246,6 +246,10 @@ func (a *App) layerList(layers []pdx.Layer, parent pdx.Path, depth int, parentSh
 
 		a.layerRow(at, layer, depth, parentShown, height, act)
 
+		if len(pdx.PlacementNames(layer)) > 0 && !layer.Info().PlacementsFolded {
+			a.placementList(at, layer, depth, parentShown && !layer.Info().Hidden, height, act)
+		}
+
 		if group, ok := layer.(*pdx.Group); ok && !group.Collapsed {
 			a.layerList(group.Layers, at, depth+1, parentShown && !group.Hidden, height, rows, act)
 		}
@@ -270,7 +274,7 @@ func (a *App) layerRow(at pdx.Path, layer pdx.Layer, depth int, parentShown bool
 		imgui.SameLine()
 	}
 
-	a.layerSlot(layer, shown, height)
+	a.layerSlot(at, layer, shown, height)
 
 	imgui.SameLine()
 
@@ -285,9 +289,18 @@ func (a *App) layerRow(at pdx.Path, layer pdx.Layer, depth int, parentShown bool
 		badge = fmt.Sprintf("×%d", count)
 	}
 
+	spacing := imgui.CurrentStyle().ItemSpacing().X
+
 	width := imgui.ContentRegionAvail().X
 	if badge != "" {
-		width -= imgui.CalcTextSize(badge).X + imgui.CurrentStyle().ItemSpacing().X
+		width -= imgui.CalcTextSize(badge).X + spacing
+	}
+
+	// A layer with placements of its own lists them under it, and has a
+	// button at the end of its row to fold them away.
+	foldable := len(pdx.PlacementNames(layer)) > 0
+	if foldable {
+		width -= imgui.FrameHeight() + spacing
 	}
 
 	if !shown {
@@ -325,6 +338,11 @@ func (a *App) layerRow(at pdx.Path, layer pdx.Layer, depth int, parentShown bool
 		imgui.SameLine()
 		imgui.AlignTextToFramePadding()
 		imgui.TextDisabled(badge)
+	}
+
+	if foldable {
+		imgui.SameLine()
+		foldPlacementsButton(info)
 	}
 }
 
@@ -643,6 +661,12 @@ func (a *App) layerShortcuts() {
 	case ctrl && pressed(imgui.KeyLeftBracket):
 		a.moveSelected(false)
 	case !ctrl && pressed(imgui.KeyF2):
+		if placements := a.state.layers.placements; len(placements) == 1 {
+			a.startPlacementRename(placements[0])
+
+			break
+		}
+
 		if at, ok := a.state.layers.first(); ok {
 			a.startRename(at)
 		}
@@ -660,7 +684,7 @@ const slotWidth = 2
 // layerSlot draws what is beside a layer's name: the fold arrow and a folder
 // for a group, a warning for an unreadable layer, and a preview of the layer
 // on its flag for the rest.
-func (a *App) layerSlot(layer pdx.Layer, shown bool, height float32) {
+func (a *App) layerSlot(at pdx.Path, layer pdx.Layer, shown bool, height float32) {
 	colors := imgui.CurrentStyle().Colors()
 
 	switch typed := layer.(type) {
@@ -694,8 +718,31 @@ func (a *App) layerSlot(layer pdx.Layer, shown bool, height float32) {
 		imgui.Dummy(imgui.Vec2{X: height * (slotWidth - 1) / 2, Y: height})
 
 	default:
-		a.previewSlot(a.layerAlone(layer), shown, height)
+		a.previewSlot(a.layerAlone(a.settledLayer(at, layer)), shown, height)
 	}
+}
+
+// settledLayer is a layer as its preview in the list shows it: as it was
+// before the change under way, such as a placement being dragged on the flag
+// or a field being dragged across, until that change is finished. The flag
+// preview follows every step of it; the list's small previews would only be
+// drawn again for each one.
+//
+// What it was is the flag undo would go back to. A layer that is not where
+// it was, or not of the same kind, is shown as it is.
+func (a *App) settledLayer(at pdx.Path, layer pdx.Layer) pdx.Layer {
+	history := &a.state.history
+
+	if !history.dirty || !imgui.IsAnyItemActive() {
+		return layer
+	}
+
+	settled, ok := pdx.At(history.stable.Layers, at)
+	if !ok || layerKind(settled) != layerKind(layer) || pdx.DisplayName(settled) != pdx.DisplayName(layer) {
+		return layer
+	}
+
+	return settled
 }
 
 // layerAlone is the open flag with nothing but one layer on it, shown and

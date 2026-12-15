@@ -11,7 +11,11 @@
 // write a flag back out.
 package pdx
 
-import "github.com/kaiser-chris/pdx-parser-go/victoria3"
+import (
+	"fmt"
+
+	"github.com/kaiser-chris/pdx-parser-go/victoria3"
+)
 
 // The canvas a flag is composed on. Positions and scales in the script are
 // fractions of it.
@@ -98,6 +102,11 @@ type LayerInfo struct {
 
 	// Hidden layers are not drawn, here or in the game.
 	Hidden bool
+
+	// PlacementsFolded is whether the layer list folds away the placements
+	// listed under the layer. Like a group's Collapsed it is the editor's
+	// view of the layer, and is not written.
+	PlacementsFolded bool
 }
 
 // Info returns the layer's editor information, for the types that embed it.
@@ -194,6 +203,10 @@ func (*Unreadable) InstanceCount() int       { return 0 }
 
 // Instance is one placement of an emblem on the flag.
 type Instance struct {
+	// Name is what the layer list calls the placement, written as a comment
+	// the way a layer's name is. Empty means unnamed; see PlacementName.
+	Name string
+
 	Position Vec2
 	Scale    Vec2
 
@@ -211,6 +224,9 @@ type Instance struct {
 // SubInstance is one placement of a sub flag. Sub flags are positioned by an
 // offset rather than by a centre point.
 type SubInstance struct {
+	// Name is what the layer list calls the placement, as for an Instance.
+	Name string
+
 	Scale  Vec2
 	Offset Vec2
 }
@@ -328,4 +344,68 @@ func CloneLayers(layers []Layer) []Layer {
 	}
 
 	return clones
+}
+
+// PlacementName is what the layer list calls a placement: its name, or for
+// one without a name, its number, counted from one.
+func PlacementName(name string, index int) string {
+	if name != "" {
+		return name
+	}
+
+	return fmt.Sprintf("Placement %d", index+1)
+}
+
+// PlacementNames are the names of a layer's placements, in order, and nil for
+// a layer that has no placements of its own.
+func PlacementNames(layer Layer) []string {
+	var names []string
+
+	switch typed := layer.(type) {
+	case *ColoredEmblem:
+		for _, instance := range typed.Instances {
+			names = append(names, instance.Name)
+		}
+
+	case *TexturedEmblem:
+		for _, instance := range typed.Instances {
+			names = append(names, instance.Name)
+		}
+
+	case *SubFlag:
+		for _, instance := range typed.Instances {
+			names = append(names, instance.Name)
+		}
+	}
+
+	return names
+}
+
+// SetPlacementName names one placement of a layer, and reports whether the
+// layer has that placement.
+func SetPlacementName(layer Layer, index int, name string) bool {
+	switch typed := layer.(type) {
+	case *ColoredEmblem:
+		if index >= 0 && index < len(typed.Instances) {
+			typed.Instances[index].Name = name
+
+			return true
+		}
+
+	case *TexturedEmblem:
+		if index >= 0 && index < len(typed.Instances) {
+			typed.Instances[index].Name = name
+
+			return true
+		}
+
+	case *SubFlag:
+		if index >= 0 && index < len(typed.Instances) {
+			typed.Instances[index].Name = name
+
+			return true
+		}
+	}
+
+	return false
 }

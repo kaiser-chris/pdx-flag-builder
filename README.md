@@ -85,6 +85,10 @@ row at the bottom, always at the back.
   them in front of it, on the lower half to put them behind it, and on the
   middle of a group to put them into it.
 - **Select** several layers with **Ctrl**-click and **Shift**-click.
+- **Placements** of a layer are listed under it, and fold away with the arrow
+  at the end of its row. Click one to work it on its own on the flag, name it
+  by double-clicking it or pressing **F2**, and remove it with **Delete**. An
+  unnamed placement is listed by its number.
 - **Copy and paste** layers and whole groups, within a flag or into another
   one, also between two windows of the tool. Pasting a layer that takes its
   colours from its flag into a different flag asks whether it takes the new
@@ -106,7 +110,7 @@ Right-click a layer for every command, or use the **Layer** menu:
 | **F2**                    | Rename                                    |
 | **Delete**                | Delete                                    |
 
-Names, groups and hidden layers are saved as comments in the coat of arms
+Names of layers and placements, groups and hidden layers are saved as comments in the coat of arms
 file, which the games skip, so a flag saved with them still loads as it did:
 
 ```
@@ -120,6 +124,10 @@ TST_example = {
 	# group "Crest" {
 	colored_emblem = { # layer "Shield"
 		texture = "ce_shield.dds"
+		instance = { # instance "Left"
+			position = { 0.25 0.5 }
+			scale = { 0.5 0.5 }
+		}
 	}
 	# colored_emblem = { # layer "Crown"
 	# 	texture = "ce_crown.dds"
@@ -135,6 +143,31 @@ repaired as the file is read and listed with the folders' other problems.
 Number fields are changed by dragging across them. Double-click one to type a
 number instead. Hold **Shift** while dragging for bigger steps, **Alt** for
 finer ones.
+
+#### Working placements on the flag
+
+The selected placements have a box on the flag: every placement of the
+selected layers, or the placements selected on their own in the layer list.
+Click a placement on the flag to select it, with **Ctrl** to add it to the
+selection, and click where there is none, on the flag or beside it, to select
+nothing. Dragging from outside the boxes moves what is selected rather than
+what is under the pointer, which is how a placement lying under another is
+moved; with nothing selected, it moves what is under the pointer.
+
+| Mouse                                        | Effect                                                  |
+|----------------------------------------------|---------------------------------------------------------|
+| Drag inside a box                            | Move                                                    |
+| Drag a dot on the left or right side         | Stretch across, with the opposite side held             |
+| Drag a dot on the top or bottom              | Stretch up and down, with the opposite side held        |
+| Drag a corner                                | Stretch both ways, with the opposite corner held        |
+| **Shift** + drag a corner                    | Stretch it keeping its proportions                      |
+| Drag just outside a dot                      | Turn it about its middle                                |
+| **Shift** + turn                             | Turn in steps of fifteen degrees                        |
+
+With several placements selected, they move together, are stretched by the
+same share as the one whose dot is dragged, and turn by as much. A layer
+without a placement of its own is drawn at the default one, which covers the
+whole flag, and so does its box: working it writes that placement out.
 
 To move a placement with the keyboard, click the flag and use the arrow keys:
 

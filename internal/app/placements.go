@@ -1,8 +1,6 @@
 package app
 
 import (
-	"fmt"
-
 	"github.com/AllenDang/cimgui-go/imgui"
 
 	"github.com/kaiser-chris/pdx-flag-builder-go/internal/gui"
@@ -87,7 +85,7 @@ func (a *App) placementEditor(instances *[]pdx.Instance) {
 
 		card := gui.BeginCard()
 
-		if chosen := a.placementHeader(index, len(*instances)); chosen != placementKeep {
+		if chosen := a.placementHeader(index, len(*instances), instance.Name); chosen != placementKeep {
 			moveFrom, action = index, chosen
 		}
 
@@ -152,7 +150,7 @@ func (a *App) subPlacementEditor(instances *[]pdx.SubInstance) {
 
 		card := gui.BeginCard()
 
-		if chosen := a.placementHeader(index, len(*instances)); chosen != placementKeep {
+		if chosen := a.placementHeader(index, len(*instances), instance.Name); chosen != placementKeep {
 			moveFrom, action = index, chosen
 		}
 
@@ -184,7 +182,7 @@ func (a *App) subPlacementEditor(instances *[]pdx.SubInstance) {
 // selects it as the one the arrow keys move, and buttons to move it up and
 // down the list and to remove it. The order matters where placements overlap:
 // later ones are drawn over earlier ones.
-func (a *App) placementHeader(index, count int) placementAction {
+func (a *App) placementHeader(index, count int, name string) placementAction {
 	style := imgui.CurrentStyle()
 	height := imgui.FrameHeight()
 
@@ -194,9 +192,15 @@ func (a *App) placementHeader(index, count int) placementAction {
 
 	imgui.PushStyleVarVec2(imgui.StyleVarSelectableTextAlign, imgui.Vec2{Y: 0.5})
 
-	label := fmt.Sprintf("Placement %d", index+1)
+	label := pdx.PlacementName(name, index) + "##header"
 	if gui.SelectableSized(label, index == a.state.selectedPlacement, imgui.ContentRegionAvail().X-buttons, height) {
 		a.state.selectedPlacement = index
+
+		// With one layer selected the placement is selected in the layer
+		// list as well, which is what the flag preview works on.
+		if selection := a.state.layers.selection; len(selection) == 1 {
+			a.selectPlacement(placementRef{layer: selection[0], index: index})
+		}
 	}
 
 	imgui.PopStyleVar()
@@ -346,6 +350,12 @@ func applyPlacementAction[T any](a *App, items []T, index int, action placementA
 		return items
 	}
 
+	// The placements of the layer have new numbers, so selecting them by
+	// the old ones would select others.
+	if at, ok := a.state.layers.first(); ok {
+		a.forgetPlacements(at)
+	}
+
 	a.changed()
 
 	return items
@@ -356,5 +366,6 @@ func applyPlacementAction[T any](a *App, items []T, index int, action placementA
 func placementHint() {
 	dimmedWrapped("Drag a value sideways to change it, or double-click it to type a number; " +
 		"Shift drags in bigger steps, Alt in finer ones. " +
-		"Click the flag to move the selected placement with the arrow keys.")
+		"On the flag, drag a box to move it, its dots to stretch it and just outside them to turn it, " +
+		"or click the flag to move the selected placement with the arrow keys.")
 }

@@ -62,6 +62,8 @@ const (
 	markLayer  = "layer"
 	markGroup  = "group"
 	markHidden = "hidden"
+
+	markInstance = "instance"
 )
 
 type writer struct {
@@ -164,6 +166,16 @@ func layerComment(name string, hidden bool) string {
 	return comment
 }
 
+// instanceComment is the comment after a placement's opening brace: its name,
+// or nothing for a placement without one.
+func instanceComment(name string) string {
+	if name == "" {
+		return ""
+	}
+
+	return " # " + markInstance + " " + quote(name)
+}
+
 func groupOpening(group *Group) string {
 	text := "# " + markGroup
 
@@ -219,7 +231,7 @@ func (w *writer) subFlag(sub *SubFlag, comment string) {
 	w.colors(2, sub.Colors)
 
 	for _, instance := range sub.Instances {
-		w.line(2, keyInstance+" = {")
+		w.line(2, keyInstance+" = {"+instanceComment(instance.Name))
 		w.line(3, keyOffset+" = "+vector(instance.Offset))
 		w.line(3, keyScale+" = "+vector(instance.Scale))
 		w.line(2, "}")
@@ -234,7 +246,7 @@ func (w *writer) subFlag(sub *SubFlag, comment string) {
 // not have to know the defaults.
 func (w *writer) instances(instances []Instance) {
 	for _, instance := range instances {
-		w.line(2, keyInstance+" = {")
+		w.line(2, keyInstance+" = {"+instanceComment(instance.Name))
 		w.line(3, keyPosition+" = "+vector(instance.Position))
 		w.line(3, keyScale+" = "+vector(instance.Scale))
 

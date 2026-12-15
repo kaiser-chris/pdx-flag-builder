@@ -104,7 +104,8 @@ func TestGroupRenameAndUngroup(t *testing.T) {
 	driver.Press(imgui.KeyF2)
 	driver.Frames(2)
 	driver.Type("Shield crest")
-	driver.Press(imgui.KeyEnter)
+	// The Enter key of the number pad does as the other does.
+	driver.Press(imgui.KeyKeypadEnter)
 
 	driver.Press(imgui.KeyF2)
 	driver.Frames(2)

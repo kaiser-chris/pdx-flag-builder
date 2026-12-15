@@ -226,7 +226,7 @@ func TestEscapeAndEnterAnswerTheUnsavedChangesPrompt(t *testing.T) {
 	// from rather than taking its place.
 	driver.Menu("File", "New Flag")
 	driver.Press(imgui.KeyEnter)
-	driver.Press(imgui.KeyEnter)
+	driver.Press(imgui.KeyKeypadEnter) // the Enter key of the number pad, which does the same
 
 	if application.state.flag.Name != "new_flag" {
 		t.Errorf("open flag = %q after Enter, want the new flag", application.state.flag.Name)

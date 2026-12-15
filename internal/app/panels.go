@@ -20,7 +20,7 @@ func (a *App) previewPanel() {
 	imgui.PopStyleVar()
 
 	if open {
-		a.drawPreviewImage()
+		a.canvasTool(a.drawPreviewImage())
 
 		// Clicking the flag gives the panel focus, and with it the arrow keys.
 		focused := imgui.IsWindowFocused()
@@ -62,11 +62,14 @@ func previewCaption(text string) {
 		imgui.ColorU32Col(imgui.ColTextDisabled), text)
 }
 
-func (a *App) drawPreviewImage() {
+// drawPreviewImage draws the flag in the middle of the panel and returns where
+// it is, with the room around it the mouse can work it in.
+func (a *App) drawPreviewImage() canvasView {
 	width, height := a.preview.Size()
+	origin := imgui.CursorScreenPos()
 	available := imgui.ContentRegionAvail()
 	if available.X <= 0 || available.Y <= 0 {
-		return
+		return canvasView{}
 	}
 
 	// The flag grows with the interface scale, so that it keeps its size next
@@ -88,6 +91,8 @@ func (a *App) drawPreviewImage() {
 	u0, v0, u1, v1 := a.preview.UV()
 	imgui.ImageV(a.window.Backend().CreateTextureFromTexture2D(a.preview.Target().Texture), size,
 		imgui.Vec2{X: u0, Y: v0}, imgui.Vec2{X: u1, Y: v1})
+
+	return canvasView{low: imgui.ItemRectMin(), size: size, room: origin, roomSize: available}
 }
 
 // layersPanel lists the layers of the flag open in the editor.

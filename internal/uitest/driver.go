@@ -554,3 +554,33 @@ func (d *Driver) scrollIntoView(item Item) Item {
 
 	return item
 }
+
+// PressAt moves the pointer to a point and presses the mouse button there,
+// keeping it down until ReleaseMouse, for a test that looks at the middle of
+// a drag. MoveTo moves the pointer while it is down.
+func (d *Driver) PressAt(point imgui.Vec2) {
+	d.mouse = point
+	d.Frame()
+
+	d.mouseDown = true
+	d.Frame()
+}
+
+// MoveTo moves the pointer to a point, a frame at a time, as a hand does.
+func (d *Driver) MoveTo(point imgui.Vec2) {
+	start := d.mouse
+
+	for step := 1; step <= dragSteps; step++ {
+		fraction := float32(step) / dragSteps
+		d.mouse = imgui.Vec2{X: start.X + (point.X-start.X)*fraction, Y: start.Y + (point.Y-start.Y)*fraction}
+		d.Frame()
+	}
+}
+
+// ReleaseMouse lets go of the mouse button pressed with PressAt.
+func (d *Driver) ReleaseMouse() {
+	d.mouseDown = false
+	d.Frame()
+
+	d.Frame()
+}

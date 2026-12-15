@@ -16,6 +16,11 @@ type layerState struct {
 	// edits first. Empty means the coat of arms itself, the background row.
 	selection []pdx.Path
 
+	// placements are placements selected on their own, in the layer list or
+	// on the flag, each of a selected layer. Empty means the selected layers
+	// as a whole, every placement of them.
+	placements []placementRef
+
 	// anchor is where a Shift+click selects from: the row last clicked
 	// without Shift.
 	anchor pdx.Path
@@ -30,6 +35,13 @@ type layerState struct {
 	renaming    pdx.Path
 	renameText  string
 	renameFocus bool
+
+	// renamingPlacement is the placement whose name is being typed, in
+	// renameText as for a layer.
+	renamingPlacement *placementRef
+
+	// canvas is what the mouse is doing to the placements on the flag.
+	canvas canvasDrag
 
 	// dragging are the layers being dragged in the list.
 	dragging []pdx.Path
@@ -110,6 +122,9 @@ func (l *layerState) reset() {
 	l.rows = nil
 	l.renaming = nil
 	l.dragging = nil
+	l.placements = nil
+	l.renamingPlacement = nil
+	l.canvas = canvasDrag{}
 	l.paste = nil
 }
 
@@ -122,6 +137,7 @@ func (a *App) selectLayer(at pdx.Path) {
 		a.state.selectedPlacement = 0
 	}
 
+	layers.placements = nil
 	layers.selection = nil
 	if at != nil {
 		layers.selection = []pdx.Path{at}
@@ -163,12 +179,15 @@ func (a *App) clickRow(at pdx.Path, toggle, extend bool) {
 			from, to = to, from
 		}
 
+		layers.placements = nil
 		anchor := layers.anchor
 		layers.selection = slices.Clone(layers.rows[from : to+1])
 		layers.anchor = anchor
 		a.state.showSelected = true
 
 	case toggle:
+		layers.placements = nil
+
 		if index := slices.IndexFunc(layers.selection, at.Equal); index >= 0 {
 			layers.selection = slices.Delete(layers.selection, index, index+1)
 		} else {
@@ -205,6 +224,8 @@ func (a *App) pruneSelection() {
 			layers.renaming = nil
 		}
 	}
+
+	a.prunePlacements()
 }
 
 // roots is the selection to act on as a whole, in the order it is drawn in.
@@ -325,6 +346,13 @@ func (a *App) duplicateLayers() {
 // removeLayers drops the selected layers. There is no confirmation: undo
 // brings them back.
 func (a *App) removeLayers() {
+	// Placements selected on their own are what is meant, not their layers.
+	if len(a.state.layers.placements) > 0 {
+		a.removePlacements()
+
+		return
+	}
+
 	roots := a.roots()
 	if a.state.flag == nil || len(roots) == 0 {
 		return
@@ -639,6 +667,7 @@ func (a *App) startRename(at pdx.Path) {
 	}
 
 	layers := &a.state.layers
+	layers.renamingPlacement = nil
 	layers.renaming = at
 	layers.renameText = pdx.DisplayName(layer)
 	layers.renameFocus = true

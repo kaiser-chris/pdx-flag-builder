@@ -76,6 +76,9 @@ type Window struct {
 	// scaleSettled is set once the first frame has picked its scale. Every
 	// later change is one made while the application runs.
 	scaleSettled bool
+
+	// input is what is kept of the input between frames; see input.go.
+	input input
 }
 
 // NewWindow creates the window and the Dear ImGui context. It must be called
@@ -205,7 +208,7 @@ func (w *Window) Step(frame Frame) {
 	}
 
 	w.applyPendingScale()
-	w.backend.NewFrame()
+	w.input.newFrame()
 
 	if frame.Input != nil {
 		frame.Input()

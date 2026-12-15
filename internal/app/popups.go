@@ -116,7 +116,7 @@ func (a *App) discardPopup() {
 	// from the File menu after cancelling.
 	if a.state.flag.Origin.Path != "" {
 		// Enter takes the choice that loses nothing. It never discards.
-		if gui.Button(labelSaveFirst) || imgui.IsKeyPressedBool(imgui.KeyEnter) {
+		if gui.Button(labelSaveFirst) || gui.EnterPressed() {
 			a.save()
 
 			// A renamed flag has a question of its own to answer first, and
@@ -187,7 +187,7 @@ func (a *App) renamePopup() {
 	imgui.SameLine()
 
 	// Enter takes the choice that leaves the file as it was.
-	if gui.Button(labelAddNewFlag) || imgui.IsKeyPressedBool(imgui.KeyEnter) {
+	if gui.Button(labelAddNewFlag) || gui.EnterPressed() {
 		write(flag.Origin.Path, flag.Name)
 	}
 
@@ -253,7 +253,7 @@ func (a *App) pasteColorsPopup() {
 
 	answer := askColors
 
-	if gui.Button(labelUseFlagColors) || imgui.IsKeyPressedBool(imgui.KeyEnter) {
+	if gui.Button(labelUseFlagColors) || gui.EnterPressed() {
 		answer = useFlagColors
 	}
 

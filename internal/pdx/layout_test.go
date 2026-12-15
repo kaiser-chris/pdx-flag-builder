@@ -411,3 +411,76 @@ func indent(body string) string {
 
 	return strings.Join(lines, "\n")
 }
+
+func TestPlacementNamesRoundTrip(t *testing.T) {
+	lion := &ColoredEmblem{LayerInfo: LayerInfo{Name: "Lions"}, Texture: "ce_lion.dds", Instances: []Instance{
+		{Name: "Left \"lion\"", Position: Vec2{X: 0.25, Y: 0.5}, Scale: DefaultScale},
+		{Position: Vec2{X: 0.5, Y: 0.5}, Scale: DefaultScale},
+		{Name: "Right", Position: Vec2{X: 0.75, Y: 0.5}, Scale: DefaultScale},
+	}}
+
+	moon := &TexturedEmblem{LayerInfo: LayerInfo{Hidden: true}, Texture: "te_moon.dds", Instances: []Instance{
+		{Name: "Crescent", Position: DefaultPosition, Scale: DefaultScale},
+	}}
+
+	canton := &SubFlag{Parent: "FRA", Instances: []SubInstance{{Name: "Canton", Scale: Vec2{X: 0.5, Y: 0.5}}}}
+
+	flag := Flag{Name: "NAMED", Layers: []Layer{lion, moon, canton}}
+	source := Script(flag, "\n")
+
+	if !strings.Contains(source, "instance = { # instance \"Right\"") {
+		t.Errorf("the name is not written after the placement's brace:\n%s", source)
+	}
+
+	layers, problems := layout(t, source)
+
+	for _, problem := range problems {
+		t.Errorf("unexpected problem: %s", problem)
+	}
+
+	if got := PlacementNames(layers[0]); strings.Join(got, "|") != "Left \"lion\"||Right" {
+		t.Errorf("names of the shown layer's placements = %q", got)
+	}
+
+	if got := PlacementNames(layers[1]); len(got) != 1 || got[0] != "Crescent" {
+		t.Errorf("names of the hidden layer's placements = %q", got)
+	}
+
+	if got := PlacementNames(layers[2]); len(got) != 1 || got[0] != "Canton" {
+		t.Errorf("names of the sub flag's placements = %q", got)
+	}
+
+	if again := Script(Flag{Name: "NAMED", Layers: layers}, "\n"); again != source {
+		t.Errorf("writing it again changed it:\n%s\nwant:\n%s", again, source)
+	}
+}
+
+func TestAPlacementCommentOfTheAuthorsOwnIsNoName(t *testing.T) {
+	layers, problems := layout(t, tabs(`
+NOTE = {
+    colored_emblem = {
+        texture = "ce_lion.dds"
+        instance = { # instance of the lion
+            position = { 0.5 0.5 }
+        }
+    }
+}`))
+
+	if len(problems) != 0 {
+		t.Errorf("problems = %v, want none", problems)
+	}
+
+	if got := PlacementNames(layers[0]); len(got) != 1 || got[0] != "" {
+		t.Errorf("names = %q, want one unnamed placement", got)
+	}
+}
+
+func TestPlacementName(t *testing.T) {
+	if got := PlacementName("", 2); got != "Placement 3" {
+		t.Errorf("unnamed = %q", got)
+	}
+
+	if got := PlacementName("Crown", 2); got != "Crown" {
+		t.Errorf("named = %q", got)
+	}
+}
