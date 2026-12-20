@@ -55,15 +55,18 @@ const (
 )
 
 // What the buttons of the list are for, which an icon on its own does not
-// say.
+// say. They name shortcuts, which depend on the system.
+var (
+	tooltipNewGroup  = "Group the selected layers (" + keys.shortcut("G") + "), or start an empty group"
+	tooltipDuplicate = "Duplicate (" + keys.shortcut("J") + ")"
+	tooltipCopy      = "Copy (" + keys.shortcut("C") + ")"
+	tooltipPaste     = "Paste above the selection (" + keys.shortcut("V") + ")"
+)
+
 const (
-	tooltipNewGroup  = "Group the selected layers (Ctrl+G), or start an empty group"
-	tooltipDuplicate = "Duplicate (Ctrl+J)"
-	tooltipCopy      = "Copy (Ctrl+C)"
-	tooltipPaste     = "Paste above the selection (Ctrl+V)"
-	tooltipRemove    = "Delete (Del)"
-	tooltipHide      = "Hide"
-	tooltipShow      = "Show"
+	tooltipRemove = "Delete (Del)"
+	tooltipHide   = "Hide"
+	tooltipShow   = "Show"
 )
 
 // Labels of the buttons that act on the layer being edited.
@@ -513,45 +516,45 @@ func (a *App) layerMenuItems(act *func()) {
 		*act = func() { a.startRename(at) }
 	}
 
-	if gui.MenuItem(menuDuplicate, "Ctrl+J", selected) {
+	if gui.MenuItem(menuDuplicate, keys.shortcut("J"), selected) {
 		*act = a.duplicateLayers
 	}
 
 	imgui.Separator()
 
-	if gui.MenuItem(menuCut, "Ctrl+X", selected) {
+	if gui.MenuItem(menuCut, keys.shortcut("X"), selected) {
 		*act = func() { a.copyLayers(true) }
 	}
 
-	if gui.MenuItem(menuCopy, "Ctrl+C", selected) {
+	if gui.MenuItem(menuCopy, keys.shortcut("C"), selected) {
 		*act = func() { a.copyLayers(false) }
 	}
 
-	if gui.MenuItem(menuPasteAbove, "Ctrl+V", a.canPaste()) {
+	if gui.MenuItem(menuPasteAbove, keys.shortcut("V"), a.canPaste()) {
 		*act = func() { a.paste(false) }
 	}
 
-	if gui.MenuItem(menuPasteIntoGroup, "Ctrl+Shift+V", a.canPasteInto()) {
+	if gui.MenuItem(menuPasteIntoGroup, keys.shortcut("Shift+V"), a.canPasteInto()) {
 		*act = func() { a.paste(true) }
 	}
 
 	imgui.Separator()
 
-	if gui.MenuItem(menuGroup, "Ctrl+G", true) {
+	if gui.MenuItem(menuGroup, keys.shortcut("G"), true) {
 		*act = a.newGroup
 	}
 
-	if gui.MenuItem(menuUngroup, "Ctrl+Shift+G", one && isGroup) {
+	if gui.MenuItem(menuUngroup, keys.shortcut("Shift+G"), one && isGroup) {
 		*act = a.ungroup
 	}
 
 	imgui.Separator()
 
-	if gui.MenuItem(menuForward, "Ctrl+]", a.canMove(true)) {
+	if gui.MenuItem(menuForward, keys.shortcut("]"), a.canMove(true)) {
 		*act = func() { a.moveSelected(true) }
 	}
 
-	if gui.MenuItem(menuBackward, "Ctrl+[", a.canMove(false)) {
+	if gui.MenuItem(menuBackward, keys.shortcut("["), a.canMove(false)) {
 		*act = func() { a.moveSelected(false) }
 	}
 
@@ -670,7 +673,7 @@ func (a *App) layerShortcuts() {
 		if at, ok := a.state.layers.first(); ok {
 			a.startRename(at)
 		}
-	case !ctrl && pressed(imgui.KeyDelete):
+	case !ctrl && keys.deletePressed():
 		a.removeLayers()
 	}
 }

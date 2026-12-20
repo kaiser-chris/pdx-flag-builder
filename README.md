@@ -6,7 +6,7 @@ coats of arms, patterns and emblems of the game and of your mods, draws a flag
 exactly as its script describes it, and lets you edit it and save it back to the
 game's script files.
 
-It runs on Windows and Linux.
+It runs on Windows, Linux and macOS.
 
 ## Usage
 
@@ -14,11 +14,28 @@ It runs on Windows and Linux.
 
 Download the zip for your system from the
 [releases page](https://github.com/kaiser-chris/pdx-flag-builder/releases),
-extract it anywhere and run `pdx-flag-builder`.
+extract it anywhere and run `pdx-flag-builder`. On a Mac, see
+[On a Mac](#on-a-mac) first.
 
 On Linux the tool needs a distribution with glibc 2.38 or newer, such as Ubuntu
 24.04, Debian 13 or Fedora 39, and its file dialogs need `zenity` or `kdialog`,
 one of which most desktops already have.
+
+#### On a Mac
+
+The download holds **PDX Flag Builder**, one application for Apple silicon and
+Intel Macs with macOS 12 or later. Move it into your Applications folder.
+
+It is not signed with an Apple developer account, so macOS refuses to open it
+the first time. Open it once, close the message, then go to **System Settings >
+Privacy & Security** and click **Open Anyway**.
+
+Shortcuts use `Cmd` where this page says `Ctrl`, and `Option` where it says
+`Alt`. The delete key of a Mac deletes layers and placements.
+
+**Save To File...** always asks whether to replace a file that exists, since
+that is how the file dialog of a Mac works. The rest of the file is kept all the
+same.
 
 ### Setup
 
@@ -247,8 +264,9 @@ The tool asks before it throws away unsaved changes.
 resolution displays. **View → Reset Layout** puts the panels back where they
 started.
 
-Settings are stored in `%AppData%\pdx-flag-builder` on Windows and in
-`~/.config/pdx-flag-builder` on Linux.
+Settings are stored in `%AppData%\pdx-flag-builder` on Windows, in
+`~/.config/pdx-flag-builder` on Linux and in
+`~/Library/Application Support/pdx-flag-builder` on a Mac.
 
 ## Building
 
@@ -306,6 +324,19 @@ builds use Go's build cache and take seconds.
 
    The executable lands in `bin/linux`.
 
+### macOS
+
+1. Install [Go](https://go.dev/dl/), in the version `go.mod` asks for or newer.
+2. Install the Xcode command line tools with `xcode-select --install`.
+3. Build:
+
+   ```bash
+   ./build.sh
+   ```
+
+   The application lands in `bin/macos`, built for both Apple silicon and Intel,
+   with a zip of it beside it.
+
 ### Makefile
 
 With `make` installed, the `Makefile` covers the everyday tasks:
@@ -315,6 +346,7 @@ With `make` installed, the `Makefile` covers the everyday tasks:
 | `make build`   | Builds a development executable into `bin/` |
 | `make run`     | Builds it and starts it |
 | `make release` | Builds an optimised executable, without a console window on Windows |
+| `make app`     | Builds the application for macOS, which needs a Mac |
 | `make msix`    | Packs a Microsoft Store package on Windows, see below |
 | `make test`    | Runs the tests |
 | `make uitest`  | Runs the interface tests as well, which open a hidden window and so need a display |

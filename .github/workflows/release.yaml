@@ -4,12 +4,12 @@ name: Release
 #
 #   1. works out the version from the latest release tag (0.1.0 when there is
 #      none yet) and the part of it to increase,
-#   2. writes it into the code, then vets, tests and builds on Linux and
-#      Windows,
+#   2. writes it into the code, then vets, tests and builds on Linux,
+#      Windows and macOS,
 #   3. commits the version, tags that commit and pushes both,
 #   4. creates the GitHub release with the builds attached.
 #
-# Nothing is committed, tagged or published unless both builds pass, and the
+# Nothing is committed, tagged or published unless every build passes, and the
 # commit and the tag are pushed together or not at all.
 
 on:
@@ -59,13 +59,15 @@ jobs:
     strategy:
       matrix:
         include:
-          - { runner: ubuntu-latest, os: linux, binary: pdx-flag-builder, ldflags: "-s -w" }
+          - { runner: ubuntu-latest, os: linux, arch: amd64, binary: pdx-flag-builder, ldflags: "-s -w" }
           # windowsgui keeps a console window from opening next to the application.
-          - { runner: windows-latest, os: windows, binary: pdx-flag-builder.exe, ldflags: "-s -w -H windowsgui" }
+          - { runner: windows-latest, os: windows, arch: amd64, binary: pdx-flag-builder.exe, ldflags: "-s -w -H windowsgui" }
+          # One application for Apple silicon and Intel; build-app.sh compiles both.
+          - { runner: macos-latest, os: macos, arch: universal }
 
     env:
       VERSION: ${{ needs.version.outputs.next }}
-      ARCHIVE: pdx-flag-builder_${{ needs.version.outputs.next }}_${{ matrix.os }}_amd64.zip
+      ARCHIVE: pdx-flag-builder_${{ needs.version.outputs.next }}_${{ matrix.os }}_${{ matrix.arch }}.zip
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -83,12 +85,14 @@ jobs:
         run: go test ./...
 
       - name: Build
+        if: runner.os != 'macOS'
         shell: bash
         run: go build -trimpath -ldflags "${{ matrix.ldflags }}" -o "dist/${{ matrix.binary }}" ./cmd/pdx-flag-builder
 
       # The font is built into the application, and its licence asks to travel
       # with it.
       - name: Add the licences
+        if: runner.os != 'macOS'
         shell: bash
         run: |
           cp LICENSE dist/LICENSE
@@ -102,6 +106,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: Compress-Archive -Path dist\* -DestinationPath $env:ARCHIVE
+
+      - name: Build and package (macOS)
+        if: runner.os == 'macOS'
+        run: packaging/macos/build-app.sh "$ARCHIVE"
 
       - uses: actions/upload-artifact@v7.0.1
         with:

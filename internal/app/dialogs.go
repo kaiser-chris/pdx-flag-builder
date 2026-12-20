@@ -43,8 +43,9 @@ type fileDialogs interface {
 	choose(request fileRequest) (string, error)
 }
 
-// systemDialogs shows the native dialogs: the common dialogs on Windows, and
-// zenity or kdialog on Linux, whichever the desktop has.
+// systemDialogs shows the native dialogs: the common dialogs on Windows,
+// those of AppleScript on a Mac, and zenity or kdialog on Linux, whichever the
+// desktop has.
 type systemDialogs struct {
 	// parent is the window the dialogs belong to, so that they open over it
 	// and keep it from being used meanwhile.

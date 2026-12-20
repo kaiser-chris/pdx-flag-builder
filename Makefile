@@ -6,12 +6,16 @@ ifeq ($(OS),Windows_NT)
 	PLATFORM := windows
 else
 	BINARY_NAME := $(BINARY)
+ifeq ($(shell uname -s),Darwin)
+	PLATFORM := macos
+else
 	PLATFORM := linux
+endif
 endif
 
 OUTPUT := bin/$(PLATFORM)/$(BINARY_NAME)
 
-.PHONY: build release msix run test uitest vet fmt tidy clean
+.PHONY: build release msix app run test uitest vet fmt tidy clean
 
 
 ## build: compile a development binary
@@ -29,6 +33,10 @@ endif
 ## msix: pack a Microsoft Store package into bin/msix; Windows only, needs the Windows SDK
 msix:
 	powershell -NoProfile -ExecutionPolicy Bypass -File packaging/msix/build-msix.ps1
+
+## app: build the application for macOS, for Apple silicon and Intel; needs a Mac
+app:
+	packaging/macos/build-app.sh
 
 ## run: build and start the application
 run: build

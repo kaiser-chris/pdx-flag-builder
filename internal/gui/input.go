@@ -104,14 +104,19 @@ var keyMap = map[imgui.Key]int32{
 }
 
 // modifiers pair Dear ImGui's modifiers with the two keys of each.
+//
+// On a Mac, Dear ImGui swaps Control and Command, so that a shortcut read as
+// Ctrl is the Command key there. It does so for these names of the modifiers
+// alone: the KeyReservedForMod ones, which the raylib backend passes, are taken
+// as they are, and leave Command doing nothing.
 var modifiers = []struct {
 	key         imgui.Key
 	left, right int32
 }{
-	{imgui.KeyReservedForModCtrl, rl.KeyLeftControl, rl.KeyRightControl},
-	{imgui.KeyReservedForModShift, rl.KeyLeftShift, rl.KeyRightShift},
-	{imgui.KeyReservedForModAlt, rl.KeyLeftAlt, rl.KeyRightAlt},
-	{imgui.KeyReservedForModSuper, rl.KeyLeftSuper, rl.KeyRightSuper},
+	{imgui.ModCtrl, rl.KeyLeftControl, rl.KeyRightControl},
+	{imgui.ModShift, rl.KeyLeftShift, rl.KeyRightShift},
+	{imgui.ModAlt, rl.KeyLeftAlt, rl.KeyRightAlt},
+	{imgui.ModSuper, rl.KeyLeftSuper, rl.KeyRightSuper},
 }
 
 // modifierKey is where a modifier's state is kept among the keys: past any
@@ -146,7 +151,7 @@ func (in *input) newFrame() {
 
 	io.AddMouseWheelDelta(0, rl.GetMouseWheelMove())
 
-	in.sendKeys(io)
+	in.sendKeys(io, rl.IsKeyDown)
 
 	if focused := rl.IsWindowFocused(); focused != in.focused {
 		io.AddFocusEvent(focused)
@@ -157,8 +162,8 @@ func (in *input) newFrame() {
 }
 
 // sendKeys tells Dear ImGui of the keys that went down or up, and of the
-// text typed.
-func (in *input) sendKeys(io *imgui.IO) {
+// text typed. isDown tells whether one of raylib's keys is down.
+func (in *input) sendKeys(io *imgui.IO, isDown func(key int32) bool) {
 	if in.keys == nil {
 		in.keys = map[int32]bool{}
 	}
@@ -171,11 +176,11 @@ func (in *input) sendKeys(io *imgui.IO) {
 	}
 
 	for index, modifier := range modifiers {
-		send(modifier.key, modifierKey+int32(index), rl.IsKeyDown(modifier.left) || rl.IsKeyDown(modifier.right))
+		send(modifier.key, modifierKey+int32(index), isDown(modifier.left) || isDown(modifier.right))
 	}
 
 	for key, code := range keyMap {
-		send(key, code, rl.IsKeyDown(code))
+		send(key, code, isDown(code))
 	}
 
 	for {

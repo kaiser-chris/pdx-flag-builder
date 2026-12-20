@@ -101,7 +101,8 @@ func NewWindow(cfg Config) *Window {
 
 	// CreateWindow also creates the Dear ImGui context, so anything touching
 	// imgui state has to come after it.
-	back.CreateWindow(cfg.Title, cfg.Width, cfg.Height)
+	back.CreateWindow(cfg.Title, openingWidth, openingHeight)
+	sizeOnMonitor(cfg.Width, cfg.Height)
 
 	if cfg.Hidden {
 		// A test waits on frames, not on the display.

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- build-app.sh writes the version in place of VERSION, and the oldest system
+     the executable is compiled for in place of MINIMUM_SYSTEM. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>PDX Flag Builder</string>
+	<key>CFBundleDisplayName</key>
+	<string>PDX Flag Builder</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.kaiser-chris.pdx-flag-builder</string>
+	<key>CFBundleExecutable</key>
+	<string>pdx-flag-builder</string>
+	<key>CFBundleIconFile</key>
+	<string>icon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>VERSION</string>
+	<key>CFBundleVersion</key>
+	<string>VERSION</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>MINIMUM_SYSTEM</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.graphics-design</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>

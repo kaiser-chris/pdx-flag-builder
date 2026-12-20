@@ -127,10 +127,6 @@ func rescaleWindows(ratio float32) {
 	}
 }
 
-// largestShareOfMonitor keeps a window that grows for a scaled interface from
-// covering the whole screen.
-const largestShareOfMonitor = 0.9
-
 // SizeForScale grows the window for a scaled interface. The default size is
 // chosen for an unscaled one and is cramped at twice the size, so the window
 // grows with the scale, up to most of the monitor, and is centred on it.
@@ -139,18 +135,5 @@ func (w *Window) SizeForScale(width, height int, scale float32) {
 		return
 	}
 
-	monitor := rl.GetCurrentMonitor()
-	monitorWidth := rl.GetMonitorWidth(monitor)
-	monitorHeight := rl.GetMonitorHeight(monitor)
-
-	scaledWidth := min(int(float32(width)*scale), int(float32(monitorWidth)*largestShareOfMonitor))
-	scaledHeight := min(int(float32(height)*scale), int(float32(monitorHeight)*largestShareOfMonitor))
-
-	rl.SetWindowSize(scaledWidth, scaledHeight)
-
-	origin := rl.GetMonitorPosition(monitor)
-	rl.SetWindowPosition(
-		int(origin.X)+(monitorWidth-scaledWidth)/2,
-		int(origin.Y)+(monitorHeight-scaledHeight)/2,
-	)
+	sizeOnMonitor(int(float32(width)*scale), int(float32(height)*scale))
 }

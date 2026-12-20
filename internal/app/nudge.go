@@ -159,8 +159,8 @@ func (a *App) nudgeHint(focused bool) string {
 	}
 
 	if _, sub := layer.(*pdx.SubFlag); sub {
-		return "Placement " + strconv.Itoa(placement) + ": arrows move, Ctrl + arrows scale, Shift for bigger steps"
+		return "Placement " + strconv.Itoa(placement) + ": arrows move, " + keys.command + " + arrows scale, Shift for bigger steps"
 	}
 
-	return "Placement " + strconv.Itoa(placement) + ": arrows move, Ctrl + arrows scale, Alt + left and right turn, Shift for bigger steps"
+	return "Placement " + strconv.Itoa(placement) + ": arrows move, " + keys.command + " + arrows scale, " + keys.option + " + left and right turn, Shift for bigger steps"
 }

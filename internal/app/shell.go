@@ -67,11 +67,11 @@ func (a *App) menuBar() {
 
 		open := a.state.flag != nil
 
-		if gui.MenuItem(labelSave, "Ctrl+S", open) {
+		if gui.MenuItem(labelSave, keys.shortcut("S"), open) {
 			a.save()
 		}
 
-		if gui.MenuItem(labelSaveToFile, "Ctrl+Shift+S", open) {
+		if gui.MenuItem(labelSaveToFile, keys.shortcut("Shift+S"), open) {
 			a.saveToFile()
 		}
 
@@ -87,7 +87,7 @@ func (a *App) menuBar() {
 
 		imgui.Separator()
 
-		if gui.MenuItem("Exit", "Alt+F4", true) {
+		if gui.MenuItem("Exit", keys.quit, true) {
 			a.requestQuit()
 		}
 
@@ -95,11 +95,11 @@ func (a *App) menuBar() {
 	}
 
 	if gui.BeginMenu("Edit") {
-		if gui.MenuItem("Undo", "Ctrl+Z", a.canUndo()) {
+		if gui.MenuItem("Undo", keys.shortcut("Z"), a.canUndo()) {
 			a.undo()
 		}
 
-		if gui.MenuItem("Redo", "Ctrl+Y", a.canRedo()) {
+		if gui.MenuItem("Redo", keys.shortcut("Y"), a.canRedo()) {
 			a.redo()
 		}
 
@@ -148,7 +148,7 @@ func (a *App) menuBar() {
 	}
 
 	if gui.BeginMenu("Settings") {
-		gui.MenuToggle("Open Settings", "Ctrl+,", &a.state.showSettings)
+		gui.MenuToggle("Open Settings", keys.shortcut(","), &a.state.showSettings)
 		imgui.EndMenu()
 	}
 
