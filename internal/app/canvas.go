@@ -18,7 +18,9 @@ import (
 //   - dragging a dot on a side stretches the placement across, or up and
 //     down, with the opposite side held where it is;
 //   - dragging a corner stretches it both ways, with the opposite corner
-//     held, and with Shift keeps its proportions;
+//     held;
+//   - with Shift either keeps its proportions, and with Alt either holds its
+//     middle where it is rather than the opposite side or corner;
 //   - dragging just outside a dot turns it about its middle, with Shift in
 //     steps of fifteen degrees;
 //   - dragging anywhere else in a box moves it.
@@ -632,7 +634,8 @@ func (a *App) pickPlacement(placement canvasPlacement, add bool) {
 func (a *App) continueCanvasDrag(view canvasView, mouse imgui.Vec2) {
 	drag := &a.state.layers.canvas
 	point := view.fromScreen(mouse)
-	shift := imgui.CurrentIO().KeyShift()
+	io := imgui.CurrentIO()
+	shift := io.KeyShift()
 
 	worked := slices.Clone(drag.start)
 
@@ -646,13 +649,17 @@ func (a *App) continueCanvasDrag(view canvasView, mouse imgui.Vec2) {
 		}
 
 	case dragScale:
-		across, down, ok := stretch(view, drag.start[drag.active], drag.handle, point, shift)
+		claimAlt()
+
+		mode := stretchMode{proportional: shift, centred: io.KeyAlt()}
+
+		across, down, ok := stretch(view, drag.start[drag.active], drag.handle, point, mode)
 		if !ok {
 			return
 		}
 
 		for index := range worked {
-			worked[index] = stretched(worked[index], drag.handle, across, down)
+			worked[index] = stretched(worked[index], drag.handle, across, down, mode)
 		}
 
 	case dragTurn:
@@ -685,18 +692,48 @@ func (a *App) continueCanvasDrag(view canvasView, mouse imgui.Vec2) {
 	}
 }
 
+// claimAlt keeps Dear ImGui from taking Alt, held while a dot is dragged, for
+// the tap of Alt that moves the keyboard to a window's menu, which it would
+// when Alt is let go of after the mouse button.
+func claimAlt() {
+	imgui.SetItemKeyOwner(imgui.KeyLeftAlt)
+	imgui.SetItemKeyOwner(imgui.KeyRightAlt)
+}
+
+// stretchMode is how dragging a dot stretches a placement, which the keys
+// held down choose.
+type stretchMode struct {
+	// proportional stretches by the same share across and down, whichever dot
+	// is dragged.
+	proportional bool
+
+	// centred holds the middle of the placement where it is, rather than the
+	// dot opposite the one dragged.
+	centred bool
+}
+
+// held is the point of a placement's own box that stays where it is while a
+// dot is dragged.
+func (m stretchMode) held(handle [2]float32) [2]float32 {
+	if m.centred {
+		return [2]float32{}
+	}
+
+	return [2]float32{-handle[0], -handle[1]}
+}
+
 // stretch works out by what share a placement is stretched across and down
-// when one of its dots is dragged to a point of the flag, with the opposite
-// dot held where it is.
+// when one of its dots is dragged to a point of the flag, with the point the
+// mode holds left where it is.
 //
 // The games stretch a placement along the flag's own width and height after
 // turning it, so a turned placement's dots do not move straight out from its
 // middle as it is stretched. A dot on a side stretches whichever way moves
 // it most, which for a placement that is not turned is across for the left
 // and right sides and down for the top and the bottom; a corner stretches
-// both ways, or by the same share both ways with Shift.
-func stretch(view canvasView, placement canvasPlacement, handle [2]float32, point pdx.Vec2, keep bool) (across, down float32, ok bool) {
-	anchor := placement.point([2]float32{-handle[0], -handle[1]})
+// both ways. In proportion, either stretches by the same share both ways.
+func stretch(view canvasView, placement canvasPlacement, handle [2]float32, point pdx.Vec2, mode stretchMode) (across, down float32, ok bool) {
+	anchor := placement.point(mode.held(handle))
 	reach := placement.point(handle)
 
 	// What the dot spans from the one held, and what the pointer does, in
@@ -717,6 +754,13 @@ func stretch(view canvasView, placement canvasPlacement, handle [2]float32, poin
 		return wants[axis] / spans[axis], true
 	}
 
+	if mode.proportional {
+		// The share of the dot's span the pointer has got to along it.
+		factor := (wants[0]*spans[0] + wants[1]*spans[1]) / (length * length)
+
+		return factor, factor, true
+	}
+
 	if handle[0] == 0 || handle[1] == 0 {
 		axis := 0
 		if abs32(spans[1]) > abs32(spans[0]) {
@@ -729,13 +773,6 @@ func stretch(view canvasView, placement canvasPlacement, handle [2]float32, poin
 		}
 
 		return 1, factor, true
-	}
-
-	if keep {
-		// The share of the dot's span the pointer has got to along it.
-		factor := (wants[0]*spans[0] + wants[1]*spans[1]) / (length * length)
-
-		return factor, factor, true
 	}
 
 	across, acrossOK := share(0)
@@ -752,22 +789,57 @@ func stretch(view canvasView, placement canvasPlacement, handle [2]float32, poin
 }
 
 // stretched stretches a placement by shares across and down, holding the
-// point of its box opposite the dot dragged where it is.
-func stretched(placement canvasPlacement, handle [2]float32, across, down float32) canvasPlacement {
-	anchor := placement.point([2]float32{-handle[0], -handle[1]})
+// point of its box the mode holds where it is.
+func stretched(placement canvasPlacement, handle [2]float32, across, down float32, mode stretchMode) canvasPlacement {
+	held := mode.held(handle)
+	anchor := placement.point(held)
 
-	placement.scale.X = keepAway(placement.scale.X * across)
-	placement.scale.Y = keepAway(placement.scale.Y * down)
+	if mode.proportional {
+		across = shareWithin(placement.scale, across)
+		down = across
+	}
 
-	// The middle is half the box from the point held, now that the box is
-	// another size.
-	half := turn(handle, placement.rotation)
+	placement.scale.X = limitedScale(placement.scale.X * across)
+	placement.scale.Y = limitedScale(placement.scale.Y * down)
+
+	// The middle is as far from the point held as that is from the middle,
+	// now that the box is another size.
+	offset := turn(held, placement.rotation)
 	placement.centre = pdx.Vec2{
-		X: anchor.X + placement.scale.X*half[0]/2,
-		Y: anchor.Y + placement.scale.Y*half[1]/2,
+		X: anchor.X - placement.scale.X*offset[0]/2,
+		Y: anchor.Y - placement.scale.Y*offset[1]/2,
 	}
 
 	return placement
+}
+
+// shareWithin keeps a share both ways of a scale are stretched by to what
+// neither way goes past its limits with, so that the two stay in proportion.
+// A placement too long and thin for both limits is kept to the bigger one.
+func shareWithin(scale pdx.Vec2, share float32) float32 {
+	longer := max(abs32(scale.X), abs32(scale.Y))
+	shorter := min(abs32(scale.X), abs32(scale.Y))
+
+	size := abs32(share)
+	if shorter > 0 {
+		size = max(size, minimumScale/shorter)
+	}
+
+	if longer > 0 {
+		size = min(size, pdx.MaxScale/longer)
+	}
+
+	if share < 0 {
+		return -size
+	}
+
+	return size
+}
+
+// limitedScale keeps a scale within the limits of the fields, and away from
+// nothing.
+func limitedScale(scale float32) float32 {
+	return clampTo(keepAway(scale), pdx.MinScale, pdx.MaxScale)
 }
 
 // keepAway keeps a scale from nothing, on the side of nothing it is on.

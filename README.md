@@ -160,7 +160,9 @@ moved; with nothing selected, it moves what is under the pointer.
 | Drag a dot on the left or right side         | Stretch across, with the opposite side held             |
 | Drag a dot on the top or bottom              | Stretch up and down, with the opposite side held        |
 | Drag a corner                                | Stretch both ways, with the opposite corner held        |
-| **Shift** + drag a corner                    | Stretch it keeping its proportions                      |
+| **Shift** + drag a dot                       | Stretch keeping the proportions                         |
+| **Alt** + drag a dot                         | Stretch about the middle, which is held instead         |
+| **Shift** + **Alt** + drag a dot             | Both                                                    |
 | Drag just outside a dot                      | Turn it about its middle                                |
 | **Shift** + turn                             | Turn in steps of fifteen degrees                        |
 

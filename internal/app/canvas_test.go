@@ -354,3 +354,125 @@ func TestDraggingOnNothingWithNothingSelectedChangesNothing(t *testing.T) {
 		t.Errorf("modified = %v, selected = %d after dragging over nothing", application.state.modified, selectedIndex(application))
 	}
 }
+
+func TestShiftAndAltStretchInProportionAndAboutTheMiddle(t *testing.T) {
+	tests := []struct {
+		name            string
+		keys            []imgui.Key
+		position, scale pdx.Vec2
+	}{
+		{"Shift", []imgui.Key{imgui.ModShift}, pdx.Vec2{X: 0.5625, Y: 0.5}, pdx.Vec2{X: 0.625, Y: 0.625}},
+		{"Alt", []imgui.Key{imgui.ModAlt}, pdx.Vec2{X: 0.5, Y: 0.5}, pdx.Vec2{X: 0.75, Y: 0.5}},
+		{"both", []imgui.Key{imgui.ModShift, imgui.ModAlt}, pdx.Vec2{X: 0.5, Y: 0.5}, pdx.Vec2{X: 0.75, Y: 0.75}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			application, driver := startApp(t)
+			openFixture(t, application, driver, "TST_emblem")
+			selectLayer(t, application, driver, 0)
+
+			// The right side, from 0.75 out to 0.875.
+			driver.Hold(test.keys...)
+			driver.DragAt(onScreen(application, 0.75, 0.5), flagSize(application).X*0.125, 0)
+			driver.Release(test.keys...)
+
+			got := emblemInstance(t, application, 0)
+			if !close(got.Position.X, test.position.X) || !close(got.Position.Y, test.position.Y) ||
+				!close(got.Scale.X, test.scale.X) || !close(got.Scale.Y, test.scale.Y) {
+				t.Errorf("placement = %+v, want at %v, scaled %v", got, test.position, test.scale)
+			}
+		})
+	}
+}
+
+func TestAltTakesEffectInTheMiddleOfADrag(t *testing.T) {
+	application, driver := startApp(t)
+	openFixture(t, application, driver, "TST_emblem")
+	selectLayer(t, application, driver, 0)
+
+	driver.PressAt(onScreen(application, 0.75, 0.5))
+	driver.MoveTo(onScreen(application, 0.875, 0.5))
+
+	driver.Hold(imgui.ModAlt)
+	driver.Frames(2)
+
+	if got := emblemInstance(t, application, 0); !close(got.Scale.X, 0.75) || !close(got.Position.X, 0.5) {
+		t.Errorf("placement with Alt pressed = %+v, want stretched about its middle", got)
+	}
+
+	driver.Release(imgui.ModAlt)
+	driver.Frames(2)
+
+	if got := emblemInstance(t, application, 0); !close(got.Scale.X, 0.625) || !close(got.Position.X, 0.5625) {
+		t.Errorf("placement with Alt let go of = %+v, want its left side held again", got)
+	}
+
+	driver.ReleaseMouse()
+}
+
+func TestAltHoldsTheMiddleOfEveryPlacement(t *testing.T) {
+	application, driver := startApp(t)
+	openFixture(t, application, driver, "TST_emblem")
+
+	emblemLayer(t, application).Instances = []pdx.Instance{
+		{Position: pdx.Vec2{X: 0.25, Y: 0.5}, Scale: pdx.Vec2{X: 0.2, Y: 0.2}},
+		{Position: pdx.Vec2{X: 0.75, Y: 0.5}, Scale: pdx.Vec2{X: 0.2, Y: 0.2}},
+	}
+	selectLayer(t, application, driver, 0)
+
+	driver.Hold(imgui.ModAlt)
+	driver.DragAt(onScreen(application, 0.85, 0.5), flagSize(application).X*0.05, 0)
+	driver.Release(imgui.ModAlt)
+
+	for index, middle := range []float32{0.25, 0.75} {
+		if got := emblemInstance(t, application, index); !close(got.Scale.X, 0.3) || !close(got.Position.X, middle) {
+			t.Errorf("placement %d = %+v, want 0.3 wide about %v", index, got, middle)
+		}
+	}
+}
+
+func TestAltHoldsTheMiddleOfASubFlag(t *testing.T) {
+	application, driver := startApp(t)
+	openFixture(t, application, driver, "TST_emblem")
+
+	sub := &pdx.SubFlag{Instances: []pdx.SubInstance{{Offset: pdx.Vec2{X: 0.25, Y: 0.25}, Scale: pdx.Vec2{X: 0.5, Y: 0.5}}}}
+	application.state.flag.Layers[0] = sub
+	driver.Frames(2)
+	selectLayer(t, application, driver, 0)
+
+	driver.Hold(imgui.ModAlt)
+	driver.DragAt(onScreen(application, 0.75, 0.5), flagSize(application).X*0.125, 0)
+	driver.Release(imgui.ModAlt)
+
+	got := application.state.flag.Layers[0].(*pdx.SubFlag).Instances[0]
+	if !close(got.Offset.X, 0.125) || !close(got.Offset.Y, 0.25) || !close(got.Scale.X, 0.75) || !close(got.Scale.Y, 0.5) {
+		t.Errorf("sub flag = %+v, want stretched about its middle", got)
+	}
+}
+
+func TestLettingGoOfAltAfterADragLeavesTheKeyboardWhereItWas(t *testing.T) {
+	application, driver := startApp(t)
+	openFixture(t, application, driver, "TST_emblem")
+	selectLayer(t, application, driver, 0)
+
+	// As the keyboard sends it: the key itself along with the modifier.
+	driver.PressAt(onScreen(application, 0.75, 0.5))
+	driver.Hold(imgui.ModAlt, imgui.KeyLeftAlt)
+	driver.MoveTo(onScreen(application, 0.875, 0.5))
+	driver.ReleaseMouse()
+	driver.Release(imgui.ModAlt, imgui.KeyLeftAlt)
+	driver.Frames(2)
+
+	if layer := imgui.CurrentContext().NavLayer(); layer != imgui.NavLayerMain {
+		t.Errorf("the keyboard is on layer %v, want it left off the menu", layer)
+	}
+
+	// The arrow keys still move the placement.
+	before := emblemInstance(t, application, 0).Position.X
+	driver.Press(imgui.KeyRightArrow)
+
+	if got := emblemInstance(t, application, 0).Position.X; !nearly(got, before+nudgeStep) {
+		t.Errorf("position after Right = %v, want one step from %v", got, before)
+	}
+}

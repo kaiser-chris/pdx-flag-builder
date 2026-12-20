@@ -366,6 +366,7 @@ func applyPlacementAction[T any](a *App, items []T, index int, action placementA
 func placementHint() {
 	dimmedWrapped("Drag a value sideways to change it, or double-click it to type a number; " +
 		"Shift drags in bigger steps, Alt in finer ones. " +
-		"On the flag, drag a box to move it, its dots to stretch it and just outside them to turn it, " +
-		"or click the flag to move the selected placement with the arrow keys.")
+		"On the flag, drag a box to move it, its dots to stretch it and just outside them to turn it. " +
+		"Shift stretches in proportion, Alt about the middle. " +
+		"Click the flag to move the selected placement with the arrow keys.")
 }
